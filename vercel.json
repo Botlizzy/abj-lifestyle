@@ -2,8 +2,8 @@
   "buildCommand": "pnpm manus:build-source",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/admin", "destination": "/index.html" },
-    { "source": "/admin/:path*", "destination": "/index.html" }
+    { "source": "/elite", "destination": "/index.html" },
+    { "source": "/elite/:path*", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [

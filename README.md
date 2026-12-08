@@ -33,13 +33,13 @@ where lower(email) = lower('admin@example.com')
 on conflict (user_id) do nothing;
 ```
 
-The `/admin` page uses Supabase email/password sign-in and checks the database admin role; public sign-up cannot grant admin access. Admin grants mint in-game tokens; admin sends are authenticated transfers. Admin access is managed in the database, not with hardcoded client credentials.
+The hidden `/elite` page uses Supabase email/password sign-in and checks the database admin role; public sign-up cannot grant admin access. It has no visible link in the game page. Admin grants mint in-game tokens; admin sends are authenticated transfers. Admin access is managed in the database, not with hardcoded client credentials.
 
 See [`docs/supabase-architecture.md`](docs/supabase-architecture.md) for the security model and official Supabase references, and [`supabase/tests/abj_wallet.test.sql`](supabase/tests/abj_wallet.test.sql) for database policy and wallet integration tests.
 
 ## Deploy to Vercel
 
-The public GitHub repository is linked to the Vercel project `abj-lifestyle`, with production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the self-contained static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/admin` single-page route. Supabase environment values are saved for Production, Preview and Development; optionally configure `VITE_GOOGLE_MAPS_EMBED_KEY`. A new deployment is still required for the saved Supabase values to take effect. Deployment is not performed automatically; deploy from Vercel only when you choose. Keep Supabase Auth's Site URL and exact redirect allowlist aligned with the domain you use, without a broad wildcard.
+The public GitHub repository is linked to the Vercel project `abj-lifestyle`, with production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the self-contained static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/elite` single-page route. Supabase environment values are saved for Production, Preview and Development; optionally configure `VITE_GOOGLE_MAPS_EMBED_KEY`. A new deployment is still required for the saved Supabase values and route change to take effect. Deployment is not performed automatically; deploy from Vercel only when you choose. Keep Supabase Auth's Site URL and exact redirect allowlist aligned with the domain you use, without a broad wildcard.
 
 Google Maps Embed API search is centered on Abuja. Restrict any Google Maps browser key in Google Cloud Console to the required Maps Embed API and your own HTTP referrers. Without a key, the game can open the search in Google Maps. See [Google Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) and [API key restrictions](https://developers.google.com/maps/documentation/embed/get-api-key).
 
