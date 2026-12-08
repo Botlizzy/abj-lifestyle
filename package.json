@@ -11,7 +11,8 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "manus:build-source": "tsc --noEmit && vite build && node scripts/check-size.mjs",
-    "admin:hash-password": "node scripts/admin-hash-password.mjs"
+    "admin:hash-password": "node scripts/admin-hash-password.mjs",
+    "typecheck:api": "tsc --noEmit --target ES2022 --moduleResolution Bundler --module ESNext --skipLibCheck --types node api/admin/_lib.ts api/admin/login.ts api/admin/transaction.ts api/admin/logout.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -19,6 +20,7 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/three": "^0.186.0",
     "playwright": "^1.63.0",
     "typescript": "^5.9.3",

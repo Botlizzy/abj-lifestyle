@@ -1,5 +1,5 @@
 {
-  "buildCommand": "pnpm build",
+  "buildCommand": "pnpm manus:build-source",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/admin", "destination": "/index.html" },

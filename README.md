@@ -13,7 +13,7 @@ Use **WASD** to move, **E** to interact or enter/exit a car, and **Shift** with 
 
 ## Deploy to Vercel
 
-Import this repository into Vercel with the default Vite settings, or use `pnpm build` and output directory `dist`. `vercel.json` provides the build settings and the `/admin` SPA route. Vercel also deploys the TypeScript API handlers in `api/admin/` as Node functions; the project is not a fully static-only deployment when admin/economy routes are used.
+Import this repository into Vercel; `vercel.json` runs the static source build (`pnpm manus:build-source`) and uses output directory `dist`. That build avoids Manus-only asset restoration, so the source build remains self-contained on GitHub/Vercel. Vercel also deploys the TypeScript API handlers in `api/admin/` as Node functions; the project is not a fully static-only deployment when admin actions are used. The Manus project build (`pnpm build`) also restores registered files and prepares its immutable sharing metadata.
 
 Set these Vercel **server-side** environment variables for Preview and Production:
 
@@ -36,6 +36,7 @@ No real-money purchases or cash-out are implemented. The saved project blueprint
 
 ```bash
 pnpm typecheck
+pnpm typecheck:api
 pnpm build
 pnpm test
 pnpm smoke
