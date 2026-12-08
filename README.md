@@ -19,10 +19,10 @@ Use **WASD** to walk, **E** to interact or enter/exit a car, and **Shift + WASD*
 
 ## Supabase setup
 
-1. Create or use the dedicated ABJ Lifestyle Supabase project.
-2. Apply [`supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql`](supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql) in the Supabase SQL Editor before enabling player sign-up. The migration creates the Auth profile trigger, unique usernames, RLS policies, a private wallet ledger, admin membership and narrowly granted RPCs. New player accounts start with zero tokens.
-3. Leave email confirmation enabled. The local Vite origin `http://localhost:5173` is allowlisted. Add your actual Vercel domain to Supabase Auth URL Configuration after deployment; do not use a broad redirect wildcard.
-4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the Vercel Preview and Production environments. These values are browser-facing. Never configure a service-role/secret key as a `VITE_` variable or commit it to Git.
+1. Use the dedicated ABJ Lifestyle Supabase project (`ptkmbjbvzssxbocbbzij`).
+2. The reviewed migration [`supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql`](supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql) was applied in the Supabase SQL Editor on 2026-12-08; Supabase returned “Success. No rows returned.” A catalog check confirmed the three tables have RLS enabled, the leaderboard is callable by `anon` and `authenticated`, and wallet/admin RPCs are callable by `authenticated` only. The fixture-based integration test was not run against production.
+3. Email confirmation remains enabled. The Supabase Auth Site URL is `https://abj-lifestyle.vercel.app`. The exact redirect URLs saved during setup are `http://localhost:5173`, `https://abj-lifestyle.vercel.app`, and `https://3000-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`. The active WebDev configuration now reports preview origin `https://8328-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`; add that exact origin in Supabase Auth URL Configuration before signing in from that preview if it is not already listed. Do not use a broad redirect wildcard.
+4. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are saved in the Vercel project's Production, Preview and Development environments. These values are browser-facing. No service-role/secret key was configured. Vercel confirms a new deployment is required for the saved settings to reach the live site; no deployment has been triggered.
 5. Create the first admin account through the game sign-up form and verify its email. As the project owner, grant the role in the SQL Editor by inserting the matching `auth.users.id` into `public.abj_admins`. Example (replace the placeholder locally; do not commit a real email into a public repo):
 
 ```sql
@@ -39,7 +39,7 @@ See [`docs/supabase-architecture.md`](docs/supabase-architecture.md) for the sec
 
 ## Deploy to Vercel
 
-Import the public repository into Vercel. `vercel.json` builds the self-contained static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/admin` single-page route. Set the Supabase environment variables above and optionally `VITE_GOOGLE_MAPS_EMBED_KEY`; then deploy from Vercel when you choose. No deployment is performed by this repository setup. After you know the deployed hostname, add it to Supabase Auth URL Configuration as both the Site URL (if appropriate) and an exact allowed redirect URL.
+The public GitHub repository is linked to the Vercel project `abj-lifestyle`, with production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the self-contained static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/admin` single-page route. Supabase environment values are saved for Production, Preview and Development; optionally configure `VITE_GOOGLE_MAPS_EMBED_KEY`. A new deployment is still required for the saved Supabase values to take effect. Deployment is not performed automatically; deploy from Vercel only when you choose. Keep Supabase Auth's Site URL and exact redirect allowlist aligned with the domain you use, without a broad wildcard.
 
 Google Maps Embed API search is centered on Abuja. Restrict any Google Maps browser key in Google Cloud Console to the required Maps Embed API and your own HTTP referrers. Without a key, the game can open the search in Google Maps. See [Google Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) and [API key restrictions](https://developers.google.com/maps/documentation/embed/get-api-key).
 
