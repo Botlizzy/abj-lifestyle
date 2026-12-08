@@ -12,7 +12,7 @@
     "smoke": "node scripts/smoke.mjs",
     "manus:build-source": "tsc --noEmit && vite build && node scripts/check-size.mjs",
     "admin:hash-password": "node scripts/admin-hash-password.mjs",
-    "typecheck:api": "tsc --noEmit --target ES2022 --moduleResolution Bundler --module ESNext --skipLibCheck --types node api/admin/_lib.ts api/admin/login.ts api/admin/transaction.ts api/admin/logout.ts"
+    "typecheck:api": "tsc --noEmit --target ES2022 --moduleResolution Bundler --module ESNext --skipLibCheck --types node api/admin/_lib.ts api/admin/login.ts api/admin/transaction.ts api/admin/logout.ts api/player/profile.ts api/player/transfer.ts api/player/adjust.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

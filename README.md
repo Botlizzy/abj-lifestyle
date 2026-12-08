@@ -9,13 +9,13 @@ pnpm install
 pnpm dev
 ```
 
-Use **WASD** to move, **E** to interact or enter/exit a car, and **Shift** with WASD to drive. Touch users can tap the on-screen interaction controls. `/admin` opens the owner console. Until the backend is configured, balances are shown as unavailable and the client does not issue or transfer currency.
+Use **WASD** to move, **E** to interact or enter/exit a car, and **Shift** with WASD to drive. Touch users can use the on-screen D-pad and interaction button. Choose a player username to load/create a Firestore profile when configured; otherwise a browser-local demo wallet is used. Demo tokens can be earned at jobs, spent at services, and transferred locally between profiles on that same browser. With the player API configured, username transfers are processed atomically in Firestore and work across devices. `/admin` opens the owner console.
 
 ## Deploy to Vercel
 
 Import this repository into Vercel; `vercel.json` runs the static source build (`pnpm manus:build-source`) and uses output directory `dist`. That build avoids Manus-only asset restoration, so the source build remains self-contained on GitHub/Vercel. Vercel also deploys the TypeScript API handlers in `api/admin/` as Node functions; the project is not a fully static-only deployment when admin actions are used. The Manus project build (`pnpm build`) also restores registered files and prepares its immutable sharing metadata.
 
-Set these Vercel **server-side** environment variables for Preview and Production:
+Set the following Vercel **server-side** environment variables for Preview and Production:
 
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: Firebase service-account JSON for a dedicated least-privilege service account. Never use a client key or commit this value.
 - `ADMIN_USERNAME`: owner login username.
@@ -24,11 +24,15 @@ Set these Vercel **server-side** environment variables for Preview and Productio
 
 Generate the password hash locally with `pnpm admin:hash-password`; the script prompts without echoing the input. Add only the generated hash and other environment values to Vercel's secret/environment-variable settings. Use a strong, unique admin password. The supplied initial password is not included in source or public docs and should be rotated before production. After adding secrets, redeploy.
 
-### Firestore collections expected by the admin API
+### Google Maps
 
-The game backend must provision `players/{uid}` with numeric `abjTokens`, and a username index `usernames/{lowercaseUsername}` with `uid`. The admin transaction handler resolves the index, updates the player balance atomically, and creates immutable `ledger/{requestId}`, `adminTransactions/{requestId}` and `adminAudit/{requestId}` records. `send` debits `system/adminReserve`; `grant` issues new tokens and is intended only for the owner.
+The map search uses Google Maps Embed API search mode centered on Abuja. Manus Preview uses the platform Maps proxy and browser-safe project key. For external Vercel builds, set the build-time browser key `VITE_GOOGLE_MAPS_EMBED_KEY`, then rebuild. This key is visible in the browser by design; restrict it in Google Cloud Console to the Maps Embed API and HTTP referrers for your deployed Vercel domains. If it is missing, the game offers a link to open the search directly in Google Maps. See [Google Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) and [API key restrictions](https://developers.google.com/maps/documentation/embed/get-api-key).
 
-The admin handlers use the Firebase Admin SDK with server credentials and never trust client-supplied balances or player IDs. Firestore client rules should deny all client writes to balances, ledger, admin audit, admin transactions and reserve documents. Apply least privilege to the service account, enforce Firebase App Check for player-facing endpoints, and monitor Cloud/Vercel logs. Public username search, player login, origin creation, ordinary player transfers, jobs/purchases and realtime shared-world features are not yet wired to a Firebase player-auth backend; the current safe behavior is to disable those economic mutations rather than simulate a secure economy in local storage.
+### Firestore collections expected by the player/admin APIs
+
+The player profile handler creates `players/{uid}` with numeric `abjTokens` (500 starter demo tokens) and a username index `usernames/{lowercaseUsername}` with `uid`. Player transfers resolve both indexes, update both balances atomically, and create `playerTransfers/{requestId}` plus `ledger/{requestId}`. The admin transaction handler resolves the index, updates the player balance atomically, and creates immutable `ledger/{requestId}`, `adminTransactions/{requestId}` and `adminAudit/{requestId}` records. Admin `send` debits `system/adminReserve`; `grant` issues new tokens and is intended only for the owner.
+
+Admin handlers use Firebase Admin SDK credentials and enforce admin sessions. Player profile and transfer endpoints write through server-side Firestore transactions; they do not accept client-supplied balances. However, this prototype deliberately has no player authentication: the submitted username is not proof of identity, so another user can impersonate a username or claim an unused one. Treat the player economy as an open, no-real-value game demo only. Add Firebase Auth/player sessions, ownership checks and App Check before using balances for competitive progression. Deny direct client writes to balances, ledger, admin audit, admin transactions and reserve documents, apply least privilege to the service account, and monitor server logs. Local offline wallets in browser storage are separate from Firestore and do not sync.
 
 No real-money purchases or cash-out are implemented. The saved project blueprint included Stripe as an online selection, but its gameplay/system scope explicitly excludes real-money purchases and cash-out; this release therefore does not create checkout, prices or Stripe fulfillment. There is no shared persistent world or live multiplayer chat.
 
