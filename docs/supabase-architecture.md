@@ -12,13 +12,15 @@ The application uses Supabase Auth email/password identities. Player display nam
 
 The dedicated production domain is `https://abj-lifestyle.vercel.app`. Supabase Auth Site URL is set to that URL. Email confirmation remains enabled, so a new account does not receive an active session until its verification email is used. The exact redirect URLs recorded in the Supabase Auth allowlist are `http://localhost:5173`, `https://abj-lifestyle.vercel.app`, and `https://3000-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`. The active WebDev configuration currently reports preview origin `https://8328-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`; verify/add that exact current origin before using the preview for Auth if the preview URL has changed. Do not use an overly broad redirect wildcard.
 
-The Vercel environment settings are saved, but Vercel states a new deployment is required for them to take effect. No deployment was triggered. The first administrator must create and verify an account, then be explicitly granted a row in `public.abj_admins` by the project owner. Public client signup must never grant this role. Keep the admin's email and all personal credentials out of this public repository.
+The Vercel environment settings are saved, but Vercel states a new deployment is required for them to take effect. No deployment was triggered. The initial admin role has been granted to the verified owner's Supabase Auth account. Public client signup must never grant this role. Keep the admin's email and all personal credentials out of this public repository.
 
 ## Migration and verification status
 
 `supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql` was applied to the dedicated project through the Supabase SQL Editor on 2026-12-08. Supabase returned “Success. No rows returned.” A read-only catalog query confirmed `public.profiles`, `public.abj_wallet_transactions` and `public.abj_admins` exist with RLS enabled. It also confirmed the public leaderboard RPC is executable by `anon` and `authenticated`, while wallet/admin RPCs are executable only by `authenticated`; the Auth profile trigger function is not executable by either app role.
 
-`supabase/tests/abj_wallet.test.sql` was not run on production because it inserts fabricated Auth fixtures. Run it only in a disposable Supabase-compatible PostgreSQL test database. No player account has yet been created or verified, no admin membership has been granted, and player/admin sign-in and wallet flows remain pending end-to-end testing.
+`supabase/tests/abj_wallet.test.sql` was not run on production because it inserts fabricated Auth fixtures. Run it only in a disposable Supabase-compatible PostgreSQL test database. End-to-end player/admin sign-in and wallet-flow testing remains pending.
+
+The intended owner's verified Auth account now has a row in `public.abj_admins`. A separate read-only query confirmed one verified matching account and one admin membership. No email or password is recorded in this repository.
 
 ## Verified design constraints
 
