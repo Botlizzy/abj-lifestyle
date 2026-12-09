@@ -1,6 +1,6 @@
 # ABJ Lifestyle — Abuja Life Sim
 
-A browser-based Three.js city-life game set in an original, stylized Abuja. Explore Wuse, Maitama, the CBD and Airport Road, visit service markers, and drive around the city. The app uses Supabase Auth and PostgreSQL for online player profiles, in-game ABJ tokens, transfers, jobs, purchases, admin actions and the top-50 leaderboard. It does not handle real money or cash-out.
+A browser-based Three.js city-life game set in an original, stylized Abuja. Players start inside an open-roof home, then explore Wuse, Maitama, the CBD and Airport Road on foot, by car or by fictional flights. The phone includes a player-needs panel, home shop, map pins, wallet, jobs, travel, events, live player chat and leaderboard. Furniture, house paint, outfits and flight fares use ABJ Tokens only; there are no real-money purchases or cash-out.
 
 ## Run locally
 
@@ -9,43 +9,35 @@ pnpm install
 cp .env.example .env.local
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to the values from your dedicated Supabase project. The publishable key is intended for browser use; never put a Supabase secret/service-role key or database password in a `VITE_` variable. An optional `VITE_GOOGLE_MAPS_EMBED_KEY` enables in-game map search. Then run:
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to the values from the dedicated Supabase project. The publishable key is intended for browser use; never put a Supabase secret/service-role key or database password in a `VITE_` variable. An optional `VITE_GOOGLE_MAPS_EMBED_KEY` enables in-game map search. Then run:
 
 ```bash
 pnpm dev
 ```
 
-Use **WASD** to walk, **E** to interact or enter/exit a car, and **Shift + WASD** to drive. Touch users can use the on-screen controls. The in-game phone opens profile, wallet/transfers, jobs, map, settings and leaderboard apps.
+Use **WASD** to walk, **E** to interact or enter/exit a car, and **Shift + WASD** to drive. Touch users can drag the circular analog joystick. The player starts in their open-roof home. The home app includes furniture and purchasable wall colors. Phone apps show simulated session needs, profile, wallet/transfers, jobs, travel, events, map pins, live chat, settings and leaderboard. Selecting a map pin draws an in-game waypoint; optional Google Maps search requires an Embed API key. Game movement is stylized and never reads device GPS.
 
 ## Supabase setup
 
 1. Use the dedicated ABJ Lifestyle Supabase project (`ptkmbjbvzssxbocbbzij`).
-2. The reviewed migration [`supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql`](supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql) was applied in the Supabase SQL Editor on 2026-12-08; Supabase returned “Success. No rows returned.” A catalog check confirmed the three tables have RLS enabled, the leaderboard is callable by `anon` and `authenticated`, and wallet/admin RPCs are callable by `authenticated` only. The fixture-based integration test was not run against production.
-3. Email confirmation remains enabled. The Supabase Auth Site URL is `https://abj-lifestyle.vercel.app`. The exact redirect URLs saved during setup are `http://localhost:5173`, `https://abj-lifestyle.vercel.app`, and `https://3000-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`. The active WebDev configuration now reports preview origin `https://8328-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`; add that exact origin in Supabase Auth URL Configuration before signing in from that preview if it is not already listed. Do not use a broad redirect wildcard.
-4. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are saved in the Vercel project's Production, Preview and Development environments. These values are browser-facing. No service-role/secret key was configured. Vercel confirms a new deployment is required for the saved settings to reach the live site; no deployment has been triggered.
-5. The initial admin role has been granted to the verified owner's Supabase Auth account. For future admins, create and verify the account, then have the project owner grant the role in the SQL Editor using the matching `auth.users.id` in `public.abj_admins`. Example (replace the placeholder locally; do not commit a real email into a public repo):
+2. The reviewed migration [`supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql`](supabase/migrations/20261208065000_abj_supabase_auth_wallet.sql) was applied in the Supabase SQL Editor on 2026-12-08. Read-only catalog checks confirmed RLS and intended function grants. The fixture-based integration test was not run against production.
+3. The additive lifestyle migration [`supabase/migrations/20261208091400_abj_lifestyle_inventory.sql`](supabase/migrations/20261208091400_abj_lifestyle_inventory.sql) is **not applied or production-verified**. It adds saved décor, outfits, house colors and server-side prices.
+4. The new user-management migration [`supabase/migrations/20261209205200_abj_admin_user_controls.sql`](supabase/migrations/20261209205200_abj_admin_user_controls.sql) is also **not applied or production-verified**. It adds admin-only user listing, balance/status data, timed or permanent game restrictions, lift actions and audit records. The app checks a player restriction at entry and every 15 seconds; the database also rejects wallet balance changes for restricted accounts. This is an ABJ game restriction; it does not disable the identity in Supabase Auth itself.
+5. The live-chat migration [`supabase/migrations/20261209212200_abj_live_player_chat.sql`](supabase/migrations/20261209212200_abj_live_player_chat.sql) is **not applied or production-verified**. Review and apply it after the preceding account-control migration to enable authenticated chat and Realtime. Signed-in players can read the chat; the database assigns sender identity and timestamps, blocks restricted accounts and limits each player to five messages per ten seconds. The feature does not include presence or shared-avatar simulation.
+6. Validate all pending migrations and run [`supabase/tests/abj_lifestyle_inventory.test.sql`](supabase/tests/abj_lifestyle_inventory.test.sql), [`supabase/tests/abj_admin_users.test.sql`](supabase/tests/abj_admin_users.test.sql) and [`supabase/tests/abj_player_chat.test.sql`](supabase/tests/abj_player_chat.test.sql) in a disposable Supabase-compatible database before production. Never run fixture-based SQL tests against production; they insert fabricated Auth users.
+7. Email confirmation remains enabled. The Supabase Auth Site URL is `https://abj-lifestyle.vercel.app`. Exact redirect URLs previously saved are `http://localhost:5173`, `https://abj-lifestyle.vercel.app`, and `https://3000-iao7z4pcckxdbm62cc38e-a7e1c141.us5.manus.computer`. The current WebDev preview origin differs; add its exact origin in Supabase Auth URL Configuration before using that preview for Auth. Do not use a broad redirect wildcard.
+8. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are saved in Vercel Production, Preview and Development environments. Vercel said a new deployment is needed for them to take effect. No deployment has been triggered.
+9. The initial admin role is database-managed. The hidden `/elite` page uses Supabase email/password sign-in and checks the database admin role. Its Users tab shows usernames, ABJ balances and account restrictions. Admin RPCs enforce role checks, restrict other player accounts with an audit reason and protect admin accounts. There is no visible admin link or hardcoded credential in the public code.
 
-```sql
-insert into public.abj_admins (user_id)
-select id
-from auth.users
-where lower(email) = lower('admin@example.com')
-on conflict (user_id) do nothing;
-```
-
-The hidden `/elite` page uses Supabase email/password sign-in and checks the database admin role; public sign-up cannot grant admin access. It has no visible link in the game page. Admin grants mint in-game tokens; admin sends are authenticated transfers. Admin access is managed in the database, not with hardcoded client credentials.
-
-See [`docs/supabase-architecture.md`](docs/supabase-architecture.md) for the security model and official Supabase references, and [`supabase/tests/abj_wallet.test.sql`](supabase/tests/abj_wallet.test.sql) for database policy and wallet integration tests.
+Supabase's built-in email sender has a quota of 2 emails per hour. Password sign-in does not itself send email; the rate-limit error most likely comes from sign-up or verification email. A durable fix requires the project owner to configure custom SMTP (or an email hook) with provider credentials in Supabase Auth. Auth configuration has not been changed; repeated retries do not clear the quota.
 
 ## Deploy to Vercel
 
-The public GitHub repository is linked to the Vercel project `abj-lifestyle`, with production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the self-contained static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/elite` single-page route. Supabase environment values are saved for Production, Preview and Development; optionally configure `VITE_GOOGLE_MAPS_EMBED_KEY`. A new deployment is still required for the saved Supabase values and route change to take effect. Deployment is not performed automatically; deploy from Vercel only when you choose. Keep Supabase Auth's Site URL and exact redirect allowlist aligned with the domain you use, without a broad wildcard.
-
-Google Maps Embed API search is centered on Abuja. Restrict any Google Maps browser key in Google Cloud Console to the required Maps Embed API and your own HTTP referrers. Without a key, the game can open the search in Google Maps. See [Google Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) and [API key restrictions](https://developers.google.com/maps/documentation/embed/get-api-key).
+The public GitHub repository is linked to the Vercel project `abj-lifestyle`, production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/elite` route. Optional Google Maps Embed API keys must be restricted to the required API and the owner's HTTP referrers. Do not deploy unless explicitly requested.
 
 ## Wallet and access model
 
-Balances can only be changed by authenticated PostgreSQL RPCs. Username transfers are atomic and idempotent; job and item codes/prices are whitelisted in SQL; job rewards have a 60-second per-player cooldown; and admin grants are role-checked and audited. Players can read only their own profile row. The public leaderboard RPC returns at most the top 50 usernames and balances, with distinct gold, silver and bronze top-three medals. It does not expose the full profile table. This is in-game currency only, with no real-money purchases or cash-out.
+Balances can only be changed by authenticated PostgreSQL RPCs. Active timed and permanent ABJ restrictions block game entry, guarded RPC actions and database balance updates; expiry restores access automatically. Username transfers are atomic and idempotent; job and item prices are whitelisted in SQL; job rewards have a per-player cooldown; admin grants are role-checked and audited. Players can read only their own profile row. The public leaderboard RPC returns at most the top 50 usernames and balances, with gold, silver and bronze top-three medals. No real-money purchase or cash-out path exists.
 
 ## Checks
 
@@ -53,9 +45,7 @@ Balances can only be changed by authenticated PostgreSQL RPCs. Username transfer
 pnpm typecheck
 pnpm build
 pnpm test
-pnpm smoke
+pnpm exec vitest run tests/lifestyleCatalog.test.ts
 ```
 
-The SQL integration suite requires a Supabase-compatible PostgreSQL test database. Browser smoke tests require the Playwright browser binary.
-
-The game uses procedural prototype geometry, not final generated production assets. Project-owned files and starter fonts retain their original licenses; see `public/fonts/ManusCC0-LICENSE.txt`.
+All fixture-based SQL tests require a disposable Supabase-compatible PostgreSQL database and must never be run against production. `scripts/smoke.mjs` targets a different starter-game UI and is not a valid smoke test for this ABJ Lifestyle scene.

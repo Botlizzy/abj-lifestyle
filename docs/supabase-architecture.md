@@ -38,3 +38,20 @@ The intended owner's verified Auth account now has a row in `public.abj_admins`.
 - [Supabase JavaScript `signUp`](https://supabase.com/docs/reference/javascript/auth-signup)
 - [Supabase JavaScript `signInWithPassword`](https://supabase.com/docs/reference/javascript/auth-signinwithpassword)
 - [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+
+
+## Email sender quota and lifestyle migration status
+
+The project's built-in Supabase Auth email sender has a quota of 2 emails per hour. Password-based sign-in does not itself send email; account creation and verification can trigger email sends. The application now explains this distinction when Supabase returns an email-send rate-limit error. No Auth configuration change has been made. A durable fix requires the project owner to configure custom SMTP or an email hook with credentials from an email provider.
+
+The additive migration `supabase/migrations/20261208091400_abj_lifestyle_inventory.sql` is un-applied and unverified. It adds saved home décor, clothing inventory, purchasable house colors, server-authoritative item prices, and outfit/color selection. Flight purchases remain wallet-ledger entries and are not persistent inventory.
+
+The migration `supabase/migrations/20261209205200_abj_admin_user_controls.sql` is also un-applied and unverified. It adds admin-only user listing, timed or permanent game restrictions and lift actions, with an audit table. RLS denies direct app-role table access. Security-definer RPCs check `public.is_abj_admin()`. A database trigger rejects profile-balance changes for restricted accounts. The app checks restriction state on entry and polls every 15 seconds. Restrictions block access to ABJ gameplay and wallet operations; they do not ban the identity in Supabase Auth or revoke existing Auth tokens.
+
+Validate the pending migrations and tests against a disposable Supabase-compatible database before any production application, then verify RLS, grants, triggers and RPC behavior with read-only queries. Run `supabase/tests/abj_lifestyle_inventory.test.sql` and `supabase/tests/abj_admin_users.test.sql` only in a disposable database. Never run those fixture-based tests against production.
+
+## Live player chat
+
+The un-applied migration `supabase/migrations/20261209212200_abj_live_player_chat.sql` creates `public.abj_chat_messages` for authenticated players. RLS grants signed-in users read and insert access only; update and delete are not granted, and anonymous users have no table access. A security-definer insert trigger sets `user_id`, the username from `public.profiles`, and the timestamp from `clock_timestamp()`, so client-supplied sender details are ignored. It also checks the account-restriction RPC and limits each player to five messages per ten seconds. Message bodies are plain text, capped at 300 characters, and rendered with DOM `textContent` in the client.
+
+The migration adds the table to `supabase_realtime` when that publication exists. The client subscribes only while the chat panel is open and removes the channel on close, navigation or sign-out. Apply the account-control migration before the chat migration. Validate authenticated read/insert access, blocked anonymous access and spoofed identity rejection in a disposable database. `supabase/tests/abj_player_chat.test.sql` creates fixture Auth users and must never be run against production. This feature provides text chat, not player presence or synchronized avatars.
