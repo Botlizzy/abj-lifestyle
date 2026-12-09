@@ -1,6 +1,8 @@
 import './styles/main.css'
 import * as THREE from 'three'
 import { slideMove } from './game/collision'
+import { localInputToWorld } from './game/movement'
+import { collisionBoundsForMeshes } from './game/worldBounds'
 import { validateChatMessage } from './game/chat'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -304,10 +306,8 @@ label('JABI LAKE PARK', -48, -24, '#dbefc9')
 label('CAPITAL EVENTS HALL', 18, 52, '#f3d99a')
 
 const home = buildStarterHome(scene, mat)
-const collisionBounds = [...solidMeshes, ...home.solids].map(mesh => {
-  const bounds = new THREE.Box3().setFromObject(mesh)
-  return { minX: bounds.min.x, maxX: bounds.max.x, minY: bounds.min.y, maxY: bounds.max.y, minZ: bounds.min.z, maxZ: bounds.max.z }
-})
+// Refresh parent transforms before measuring translated house walls and city geometry.
+const collisionBounds = collisionBoundsForMeshes(scene, [...solidMeshes, ...home.solids])
 const airplane = createAirplane(mat)
 airplane.group.position.set(ABUJA_AIRPORT_POSITION.x - 9, 1.8, ABUJA_AIRPORT_POSITION.z - 10)
 airplane.group.rotation.y = Math.PI
@@ -1713,7 +1713,8 @@ function frame() {
         if (moveAmount > 0.025) yaw += sideInput * dt * 1.35
         moveWithCollision(forward.x * forwardInput * speed * dt, forward.z * forwardInput * speed * dt, 1.05)
       } else if (moveAmount > 0.025) {
-        const direction = new THREE.Vector3(sideInput, 0, forwardInput).normalize()
+        const worldDirection = localInputToWorld(sideInput, forwardInput, yaw)
+        const direction = new THREE.Vector3(worldDirection.x, 0, worldDirection.z).normalize()
         moveWithCollision(direction.x * speed * moveAmount * dt, direction.z * speed * moveAmount * dt, 0.38)
         const targetYaw = Math.atan2(direction.x, direction.z)
         const turn = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw))
