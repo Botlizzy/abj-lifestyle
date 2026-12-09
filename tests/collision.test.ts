@@ -9,10 +9,21 @@ describe('player wall collision', () => {
     expect(isBlocked(-0.5, 0, 0.4, [wall])).toBe(false)
   })
   it('stops direct movement at the wall boundary', () => {
-    expect(slideMove(-2, 0, 3, 0, 0.4, [wall])).toEqual({ x: -2, z: 0 })
+    const stopped = slideMove(-2, 0, 3, 0, 0.4, [wall])
+    expect(stopped.x).toBeLessThan(0)
+    expect(isBlocked(stopped.x, 0, 0.4, [wall])).toBe(false)
+    expect(stopped.x).toBeGreaterThan(-2)
+  })
+  it('does not tunnel through a wall during a large frame or vehicle step', () => {
+    const stopped = slideMove(-10, 0, 20, 0, 1.05, [wall])
+    expect(stopped.x).toBeLessThan(0)
+    expect(isBlocked(stopped.x, 0, 1.05, [wall])).toBe(false)
   })
   it('allows movement parallel to the wall when one axis is blocked', () => {
-    expect(slideMove(-0.5, 0, 0.2, 0.5, 0.4, [wall])).toEqual({ x: -0.5, z: 0.5 })
+    const slid = slideMove(-0.5, 0, 0.2, 0.5, 0.4, [wall])
+    expect(slid.x).toBeLessThan(0)
+    expect(isBlocked(slid.x, slid.z, 0.4, [wall])).toBe(false)
+    expect(slid.z).toBe(0.5)
   })
   it('ignores overhead-only geometry', () => {
     const roof = { ...wall, minY: 4, maxY: 5 }
