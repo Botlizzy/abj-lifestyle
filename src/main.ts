@@ -353,6 +353,9 @@ let origin = ''
 let tokens = 0
 let position = new THREE.Vector3(-8, 0, 0)
 let yaw = 0
+// Keep the follow-camera heading independent from avatar facing; tying them together
+// makes held analog input rotate its own basis and can spin the camera indefinitely.
+const cameraYaw = 0
 let nearby: Place | null = null
 let mapWaypoint: Place | null = null
 const waypointLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#f3b341', transparent: true, opacity: 0.86 }))
@@ -1713,7 +1716,7 @@ function frame() {
         if (moveAmount > 0.025) yaw += sideInput * dt * 1.35
         moveWithCollision(forward.x * forwardInput * speed * dt, forward.z * forwardInput * speed * dt, 1.05)
       } else if (moveAmount > 0.025) {
-        const worldDirection = localInputToWorld(sideInput, forwardInput, yaw)
+        const worldDirection = localInputToWorld(sideInput, forwardInput, cameraYaw)
         const direction = new THREE.Vector3(worldDirection.x, 0, worldDirection.z).normalize()
         moveWithCollision(direction.x * speed * moveAmount * dt, direction.z * speed * moveAmount * dt, 0.38)
         const targetYaw = Math.atan2(direction.x, direction.z)
@@ -1740,7 +1743,7 @@ function frame() {
     }
     const focus = flightState ? airplane.group.position : position
     const insideHome = !flightState && currentCity === 'abuja' && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 9
-    const desired = focus.clone().add(insideHome ? new THREE.Vector3(Math.sin(yaw) * -8, 9.5, Math.cos(yaw) * -8) : new THREE.Vector3(Math.sin(yaw) * -8, 6, Math.cos(yaw) * -8))
+    const desired = focus.clone().add(insideHome ? new THREE.Vector3(Math.sin(cameraYaw) * -8, 9.5, Math.cos(cameraYaw) * -8) : new THREE.Vector3(Math.sin(cameraYaw) * -8, 6, Math.cos(cameraYaw) * -8))
     camera.position.lerp(desired, 1 - Math.exp(-7 * dt))
     camera.lookAt(focus.x, focus.y + 1.3, focus.z)
   } else {
