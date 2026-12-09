@@ -1795,7 +1795,7 @@ speedControl.addEventListener('input', () => {
   moveSpeedScale = Number(speedControl.value) / 100
   document.querySelector<HTMLElement>('#speed-value')!.textContent = `${speedControl.value}%`
 })
-const joystickRadius = 40
+const joystickRadius = 28
 function updateJoystick(event: PointerEvent) {
   const rect = joystickBase.getBoundingClientRect()
   const dx = event.clientX - (rect.left + rect.width / 2)
@@ -2201,7 +2201,7 @@ function updateDistrictAndMarker() {
   if (currentCity === 'abuja') {
     const district = districts.find(item => Math.hypot(position.x - item.x, position.z - item.z) < item.r) || districts[0]!
     districtEl.textContent = district.name
-    locationEl.textContent = nearbyHomeInteraction ? `Your Home · ${nearbyHomeInteraction.kind}` : nearby?.name || 'Abuja, Nigeria'
+    locationEl.textContent = nearbyHomeInteraction ? nearbyHomeInteraction.kind.toUpperCase() : nearby?.kind === 'home' ? 'Abuja, Nigeria' : nearby?.name || 'Abuja, Nigeria'
   } else {
     const destination = FLIGHT_DESTINATIONS.find(item => item.code === currentCity)
     districtEl.textContent = destination?.name.toUpperCase() || currentCity.toUpperCase()

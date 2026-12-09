@@ -74,3 +74,9 @@ body{background:#dceaff;color:var(--abj-navy)}
 .joystick-base{border:2px solid #fff;background:radial-gradient(circle,#2573ffb8 0 47%,#10254ad9 49% 100%);box-shadow:0 8px 26px #10254a70,inset 0 2px 12px #fff5}.joystick-base:before{border-color:#ffffff70}.joystick-base::before,.joystick-base::after{background:#dce8ff75}.joystick-knob{border:3px solid #fff;background:radial-gradient(circle at 35% 28%,#fff 0 20%,#ff5368 22% 70%,#c31831 100%);box-shadow:0 4px 14px #10254a88,0 0 0 2px #155eef}
 .phone-card,.stats-card{border-color:#c8d7ef;color:var(--abj-navy)}.phone-card .eyebrow,.stats-card .eyebrow{color:var(--abj-blue-dark)}.phone-card .phone-apps button i{background:#e8f0ff;color:var(--abj-blue)}.phone-apps .app-home i,.phone-apps .app-style i{background:#fff0f2;color:var(--abj-red)}.phone-dock{background:#e8eef9}.phone-dock button{background:#fff;color:var(--abj-navy)}
 .chat-messages{border-color:#c8d7ef;background:#f2f6ff}.chat-message{border-color:#c8d7ef;background:#fff;color:var(--abj-navy)}.chat-message.mine{border-color:#9dbaff;background:#e8f0ff}.chat-author{color:var(--abj-blue-dark)}.chat-time,.chat-state,.chat-send-state{color:#526582!important}.chat-form>label{color:var(--abj-blue-dark)}.chat-form input:focus{border-color:var(--abj-blue);box-shadow:0 0 0 3px #155eef30}
+
+/* Keep speed above the compact analog stick without overlap. */
+.touch-pad{width:108px;height:auto;grid-template-columns:1fr;grid-template-rows:auto 96px;gap:6px}
+.speed-control{position:static;inset:auto;width:100%;order:0}
+.joystick-base{position:relative;inset:auto;width:96px;height:96px;margin:0 auto;grid-row:2}
+.joystick-knob{width:38px;height:38px}

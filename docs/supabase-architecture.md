@@ -25,10 +25,11 @@ The Supabase migration ledger currently records these migrations:
 - `20261209205626` — `abj_live_player_chat`; local SQL file: `supabase/migrations/20261209212200_abj_live_player_chat.sql`.
 - `20261209205910` — `restrict_rls_auto_enable_execution`; the local filename matches the ledger version.
 - `20261209233649` — `abj_player_directory_search`; local SQL file: `supabase/migrations/20261209233649_abj_player_directory_search.sql`.
+- `20261209235346` — `abj_private_chat_directory`; local SQL file: `supabase/migrations/20261209224000_abj_private_chat_directory.sql`.
 
 The inventory, admin-control and world-chat migrations were applied through Supabase migration operations, but their local filenames use earlier timestamps than the versions recorded remotely. The auth-and-wallet SQL Editor application is not listed in that migration ledger. Reconcile these differences before using Supabase CLI migrations; do not run `supabase db push` blindly.
 
-The migration `supabase/migrations/20261209222100_abj_food_companies_taxi_vehicle_homes.sql` is a draft and has not been applied. The migration `supabase/migrations/20261209224000_abj_private_chat_directory.sql` is also a draft and has not been applied. The private-chat migration and its RLS behavior remain unfinished.
+The migration `supabase/migrations/20261209222100_abj_food_companies_taxi_vehicle_homes.sql` is a draft and has not been applied. The private-message migration adds recipient-only message visibility, validated recipients, and conversation indexes. Its fixture-based SQL test and authenticated-client smoke test have not been run.
 
 Fixture-based SQL tests must run only in a disposable Supabase-compatible database, never against production. `supabase/tests/abj_wallet.test.sql` was not run on production because it inserts fabricated Auth fixtures. The player-search and private-chat SQL test at `supabase/tests/abj_private_chat_directory.test.sql` has not been run against a disposable database. No authenticated-client search smoke test was performed for this handoff.
 
