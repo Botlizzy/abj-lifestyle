@@ -10,9 +10,10 @@ describe('camera-relative movement input', () => {
     expect(keyboardMovementInput(new Set(['a', 'arrowleft']))).toEqual({ side: -1, forward: 0 })
   })
 
-  it('maps stick up and right to the initial camera axes', () => {
+  it('maps stick up and screen-right to the initial camera axes', () => {
     expect(localInputToWorld(0, 1, 0)).toEqual({ x: 0, z: 1 })
-    expect(localInputToWorld(1, 0, 0)).toEqual({ x: 1, z: 0 })
+    expect(localInputToWorld(1, 0, 0)).toEqual({ x: -1, z: 0 })
+    expect(localInputToWorld(-1, 0, 0)).toEqual({ x: 1, z: 0 })
   })
 
   it('keeps stick directions aligned with the camera after the player turns', () => {
@@ -22,11 +23,11 @@ describe('camera-relative movement input', () => {
     expect(forward.x).toBeCloseTo(1)
     expect(forward.z).toBeCloseTo(0)
     expect(right.x).toBeCloseTo(0)
-    expect(right.z).toBeCloseTo(-1)
+    expect(right.z).toBeCloseTo(1)
   })
 
   it('preserves backward and left directions', () => {
     expect(localInputToWorld(0, -1, 0)).toEqual({ x: 0, z: -1 })
-    expect(localInputToWorld(-1, 0, 0)).toEqual({ x: -1, z: 0 })
+    expect(localInputToWorld(-1, 0, 0)).toEqual({ x: 1, z: 0 })
   })
 })

@@ -402,7 +402,9 @@ let playerLeaderboardRank: number | null = null
 let authMode: 'signin' | 'signup' = 'signin'
 let recoveryInProgress = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery'
 let realtimeChannel: any = null
-type ChatRow = { id: number | string; user_id: string; username: string; body: string; created_at: string }
+type ChatRow = { id: number | string; user_id: string; recipient_id?: string | null; username: string; body: string; created_at: string }
+type ChatTarget = { id: string; username: string }
+let activeChatTarget: ChatTarget | null = null
 let liveChatChannel: any = null
 let chatHistoryLoading = false
 let pendingChatRows: ChatRow[] = []
@@ -701,6 +703,7 @@ async function loadLeaderboard() {
 function stopLiveChat() {
   if (supabase && liveChatChannel) void supabase.removeChannel(liveChatChannel)
   liveChatChannel = null
+  activeChatTarget = null
   chatHistoryLoading = false
   pendingChatRows = []
   seenChatMessageIds.clear()
@@ -708,6 +711,11 @@ function stopLiveChat() {
 function appendLiveChatMessage(message: ChatRow) {
   const rows = document.querySelector<HTMLElement>('#chat-messages')
   if (!rows || !message || message.id === undefined || typeof message.user_id !== 'string' || typeof message.username !== 'string' || typeof message.body !== 'string') return
+  if (activeChatTarget) {
+    const isConversationMessage = (message.user_id === currentUser?.id && message.recipient_id === activeChatTarget.id)
+      || (message.user_id === activeChatTarget.id && message.recipient_id === currentUser?.id)
+    if (!isConversationMessage) return
+  } else if (message.recipient_id) return
   const id = String(message.id)
   if (!id || seenChatMessageIds.has(id)) return
   seenChatMessageIds.add(id)
@@ -737,10 +745,11 @@ async function loadLiveChatHistory(channel: any) {
   pendingChatRows = []
   const state = document.querySelector<HTMLElement>('#chat-state')
   try {
-    const { data, error } = await supabase.from('abj_chat_messages')
-      .select('id,user_id,username,body,created_at')
-      .order('created_at', { ascending: false })
-      .limit(60)
+    let query = supabase.from('abj_chat_messages').select('id,user_id,recipient_id,username,body,created_at')
+    if (activeChatTarget && currentUser) {
+      query = query.or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${activeChatTarget.id}),and(user_id.eq.${activeChatTarget.id},recipient_id.eq.${currentUser.id})`)
+    } else query = query.is('recipient_id', null)
+    const { data, error } = await query.order('created_at', { ascending: false }).limit(60)
     if (liveChatChannel !== channel) return
     if (error) throw new Error(error.message)
     for (const row of (data || []).slice().reverse() as ChatRow[]) appendLiveChatMessage(row)
@@ -755,8 +764,59 @@ async function loadLiveChatHistory(channel: any) {
     if (state) state.textContent = `Chat history unavailable: ${(error as Error).message}`
   }
 }
-function showLiveChat() {
-  openPanel('Player chat', 'ABJ COMMUNITY', 'Live text chat with other signed-in players. Keep it respectful; messages are visible to the signed-in game community.')
+type HouseInviteRow = { id: string; sender_id: string; sender_username: string; recipient_id: string; recipient_username: string; status: string; created_at: string }
+function appendHouseInvite(invite: HouseInviteRow) {
+  const container = document.querySelector<HTMLElement>('#house-invites')
+  if (!container || invite.recipient_id !== currentUser?.id || invite.status !== 'pending' || container.querySelector(`[data-invite-id="${invite.id}"]`)) return
+  const row = document.createElement('div'); row.className = 'house-invite-row'; row.dataset.inviteId = invite.id
+  setText(row, 'span', '', `${invite.sender_username} invited you over to their home.`)
+  const accept = document.createElement('button'); accept.type = 'button'; accept.dataset.respondInvite = invite.id; accept.dataset.acceptInvite = 'true'; accept.textContent = 'ACCEPT'
+  const decline = document.createElement('button'); decline.type = 'button'; decline.dataset.respondInvite = invite.id; decline.dataset.acceptInvite = 'false'; decline.textContent = 'DECLINE'
+  row.append(accept, decline); container.append(row)
+}
+async function loadPendingHouseInvites() {
+  if (!supabase || !currentUser) return
+  const { data, error } = await supabase.from('abj_house_invites').select('id,sender_id,sender_username,recipient_id,recipient_username,status,created_at').eq('recipient_id', currentUser.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(20)
+  if (error) {
+    const state = document.querySelector<HTMLElement>('#chat-state')
+    if (state) state.textContent = 'Chat is available; house invites need the latest ABJ social database migration.'
+    return
+  }
+  for (const invite of (data || []) as HouseInviteRow[]) appendHouseInvite(invite)
+}
+function showLiveChat(target: ChatTarget | null = null) {
+  openPanel(target ? `Chat with ${target.username}` : 'Player chat', target ? 'PRIVATE MESSAGE' : 'ABJ COMMUNITY', target ? `Private conversation with ${target.username}. Only you and this player can read these messages.` : 'Live community chat. Search for a player to start a private conversation.')
+  activeChatTarget = target
+  if (target) {
+    const back = document.createElement('button')
+    back.type = 'button'; back.className = 'chat-back'; back.dataset.chatBack = 'true'; back.textContent = '← COMMUNITY CHAT'
+    panelBody.append(back)
+  }
+  const searchForm = document.createElement('form')
+  searchForm.id = 'player-search-form'; searchForm.className = 'chat-player-search'
+  const searchInput = document.createElement('input')
+  searchInput.name = 'query'; searchInput.type = 'search'; searchInput.minLength = 2; searchInput.maxLength = 16
+  searchInput.autocomplete = 'off'; searchInput.placeholder = 'Search players by username…'; searchInput.setAttribute('aria-label', 'Search players by username')
+  const searchButton = document.createElement('button')
+  searchButton.type = 'submit'; searchButton.className = 'primary'; searchButton.textContent = 'SEARCH'
+  searchForm.append(searchInput, searchButton); panelBody.append(searchForm)
+  const searchResults = document.createElement('div')
+  searchResults.id = 'player-search-results'; searchResults.className = 'player-search-results'
+  panelBody.append(searchResults)
+  if (target) {
+    const tools = document.createElement('div'); tools.className = 'chat-player-tools'
+    const transferForm = document.createElement('form'); transferForm.id = 'chat-transfer-form'; transferForm.className = 'chat-transfer-form'
+    const amount = document.createElement('input'); amount.type = 'number'; amount.name = 'amount'; amount.min = '1'; amount.step = '1'; amount.required = true; amount.inputMode = 'numeric'; amount.placeholder = 'ABJ amount'; amount.setAttribute('aria-label', 'ABJ amount to send')
+    const transferButton = document.createElement('button'); transferButton.type = 'submit'; transferButton.className = 'primary'; transferButton.textContent = `SEND ABJ TO ${target.username}`
+    const transferState = document.createElement('span'); transferState.className = 'chat-tool-state'; transferState.id = 'chat-transfer-state'
+    transferForm.append(amount, transferButton, transferState); tools.append(transferForm)
+    const inviteButton = document.createElement('button'); inviteButton.type = 'button'; inviteButton.className = 'chat-invite-button'; inviteButton.dataset.houseInvite = target.username
+    const atHome = currentCity === 'abuja' && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 10
+    inviteButton.disabled = !atHome
+    inviteButton.textContent = atHome ? `INVITE ${target.username} TO YOUR HOME` : 'HOUSE INVITE · GO HOME FIRST'
+    const inviteState = setText(tools, 'span', 'chat-tool-state', ''); inviteState.id = 'chat-invite-state'
+    tools.append(inviteButton, inviteState); panelBody.append(tools)
+  }
   const state = setText(panelBody, 'p', 'chat-state', 'Connecting to live chat…')
   state.id = 'chat-state'
   state.setAttribute('role', 'status')
@@ -778,14 +838,14 @@ function showLiveChat() {
   form.className = 'chat-form'
   const label = document.createElement('label')
   label.htmlFor = 'chat-input'
-  label.textContent = 'MESSAGE · UP TO 300 CHARACTERS'
+  label.textContent = `${target ? `PRIVATE MESSAGE TO ${target.username}` : 'COMMUNITY MESSAGE'} · UP TO 300 CHARACTERS`
   const input = document.createElement('input')
   input.id = 'chat-input'
   input.name = 'message'
   input.type = 'text'
   input.maxLength = 600
   input.autocomplete = 'off'
-  input.placeholder = 'Say hello to the community…'
+  input.placeholder = target ? `Message ${target.username}…` : 'Say hello to the community…'
   input.required = true
   input.setAttribute('aria-label', 'Chat message')
   const actions = document.createElement('div')
@@ -797,16 +857,22 @@ function showLiveChat() {
   send.type = 'submit'
   send.id = 'chat-send'
   send.className = 'primary'
-  send.textContent = 'SEND'
+  send.textContent = target ? 'SEND PRIVATE MESSAGE' : 'SEND TO COMMUNITY'
   actions.append(send)
   form.append(label, input, actions)
   panelBody.append(form)
 
-  const channel = supabase.channel('abj-player-chat')
+  const invites = document.createElement('div')
+  invites.id = 'house-invites'; invites.className = 'house-invites'
+  panelBody.append(invites)
+  const channel = supabase.channel(`abj-player-chat-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'abj_chat_messages' }, payload => {
       const message = payload.new as ChatRow
       if (chatHistoryLoading) pendingChatRows.push(message)
       else appendLiveChatMessage(message)
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'abj_house_invites', filter: `recipient_id=eq.${currentUser.id}` }, payload => {
+      appendHouseInvite(payload.new as HouseInviteRow)
     })
   liveChatChannel = channel
   channel.subscribe((status: string) => {
@@ -814,6 +880,7 @@ function showLiveChat() {
     if (status === 'SUBSCRIBED') {
       state.textContent = 'Live chat connected. Messages are shared with signed-in players.'
       void loadLiveChatHistory(channel)
+      void loadPendingHouseInvites()
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       state.textContent = 'Could not connect to live chat. Check the chat migration and Realtime settings.'
     }
@@ -1293,6 +1360,47 @@ supabase?.auth.onAuthStateChange(event => {
 })
 panelBody.addEventListener('submit', async event => {
   const form = event.target as HTMLFormElement
+  if (form.id === 'player-search-form') {
+    event.preventDefault()
+    const query = String(new FormData(form).get('query') || '').trim()
+    const results = document.querySelector<HTMLElement>('#player-search-results')
+    if (!results) return
+    results.replaceChildren()
+    if (!supabase || !currentUser || !playerProfile) { setText(results, 'p', 'chat-tool-state', 'Sign in to search for players.'); return }
+    if (query.length < 2 || query.length > 16) { setText(results, 'p', 'chat-tool-state', 'Enter at least two username characters.'); return }
+    try {
+      const { data, error } = await supabase.rpc('search_abj_players', { p_query: query })
+      if (error) throw error
+      if (!Array.isArray(data) || !data.length) { setText(results, 'p', 'chat-tool-state', 'No matching players found.'); return }
+      for (const player of data as Array<{ user_id: string; username: string }>) {
+        const row = document.createElement('div'); row.className = 'player-search-result'
+        setText(row, 'strong', '', player.username)
+        const open = document.createElement('button'); open.type = 'button'; open.dataset.chatUserId = player.user_id; open.dataset.chatUsername = player.username; open.textContent = 'MESSAGE'
+        row.append(open); results.append(row)
+      }
+    } catch (error) { setText(results, 'p', 'chat-tool-state', `Player search unavailable: ${(error as Error).message}`) }
+    return
+  }
+  if (form.id === 'chat-transfer-form') {
+    event.preventDefault()
+    const status = document.querySelector<HTMLElement>('#chat-transfer-state')
+    const amount = Number(new FormData(form).get('amount'))
+    if (!activeChatTarget || !status) return
+    if (!Number.isSafeInteger(amount) || amount <= 0) { status.textContent = 'Enter a positive whole-token amount.'; return }
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+    if (button) button.disabled = true
+    status.textContent = 'Sending ABJ…'
+    try {
+      await runRpc('transfer_abj_tokens', { p_recipient_username: activeChatTarget.username, p_amount: amount, p_request_id: requestId() })
+      await syncAfterTransaction()
+      const recipient = activeChatTarget
+      const receipt = `Sent ${amount.toLocaleString()} ABJ to ${recipient.username}.`
+      const { error } = await supabase!.from('abj_chat_messages').insert({ user_id: currentUser!.id, username: playerProfile!.username, recipient_id: recipient.id, body: receipt })
+      form.reset(); status.textContent = error ? `${receipt} The private chat receipt could not be posted.` : receipt
+    } catch (error) { status.textContent = error instanceof BalanceRefreshError ? `Transfer recorded, but balance refresh failed: ${error.message}` : `Transfer failed: ${(error as Error).message}` }
+    finally { if (button) button.disabled = false }
+    return
+  }
   if (form.id !== 'chat-form') return
   event.preventDefault()
   const input = form.querySelector<HTMLInputElement>('#chat-input')!
@@ -1308,6 +1416,7 @@ panelBody.addEventListener('submit', async event => {
     const { error } = await supabase.from('abj_chat_messages').insert({
       user_id: currentUser.id,
       username: playerProfile.username,
+      recipient_id: activeChatTarget?.id ?? null,
       body: validation.message,
     })
     if (error) throw new Error(error.message)
@@ -1317,7 +1426,7 @@ panelBody.addEventListener('submit', async event => {
   } catch (error) {
     const detail = (error as Error).message
     status.textContent = /abj_chat_messages|schema cache|does not exist/i.test(detail)
-      ? 'Chat setup is pending. Apply the ABJ live-chat database migration.'
+      ? 'Chat setup is pending. Apply the ABJ live-chat and social-features migrations.'
       : /rate limit/i.test(detail) ? detail : `Message not sent: ${detail}`
   } finally { button.disabled = false }
 })
@@ -1442,8 +1551,34 @@ document.querySelector('#footer-map')!.addEventListener('click', () => showLeade
 document.querySelector('#footer-home')!.addEventListener('click', showHome)
 
 panelBody.addEventListener('click', async event => {
-  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-phone-app],[data-stat-tab],[data-map-place],[data-home-action],[data-job-code],[data-item-code],[data-outfit-code],[data-set-home-color],[data-flight-city],[data-place-item],[data-cook-meal],#leaderboard-refresh,#phone-signout,#rest-at-home')
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-phone-app],[data-stat-tab],[data-map-place],[data-home-action],[data-job-code],[data-item-code],[data-outfit-code],[data-set-home-color],[data-flight-city],[data-place-item],[data-cook-meal],[data-chat-user-id],[data-chat-back],[data-house-invite],[data-respond-invite],#leaderboard-refresh,#phone-signout,#rest-at-home')
   if (!target) return
+  if (target.dataset.chatUserId && target.dataset.chatUsername) { showLiveChat({ id: target.dataset.chatUserId, username: target.dataset.chatUsername }); return }
+  if (target.dataset.chatBack !== undefined) { showLiveChat(); return }
+  if (target.dataset.houseInvite) {
+    const status = document.querySelector<HTMLElement>('#chat-invite-state')
+    target.disabled = true
+    try {
+      const result = await runRpc('create_abj_house_invite', { p_recipient_username: target.dataset.houseInvite }) as { username?: string }
+      if (status) status.textContent = `Home invitation sent to ${result?.username || target.dataset.houseInvite}.`
+    } catch (error) { target.disabled = false; if (status) status.textContent = `Invite not sent: ${(error as Error).message}` }
+    return
+  }
+  if (target.dataset.respondInvite) {
+    const accepted = target.dataset.acceptInvite === 'true'
+    target.disabled = true
+    try {
+      const result = await runRpc('respond_abj_house_invite', { p_invite_id: target.dataset.respondInvite, p_accept: accepted }) as { accepted?: boolean; host_username?: string }
+      target.closest('.house-invite-row')?.remove()
+      if (result?.accepted) {
+        visitHome()
+        stopLiveChat()
+        showHome()
+        setText(panelBody, 'p', 'notice', `You accepted ${result.host_username || 'the player'}’s invitation and arrived at the home area.`)
+      }
+    } catch (error) { target.disabled = false; const status = document.querySelector<HTMLElement>('#chat-state'); if (status) status.textContent = `Invite response failed: ${(error as Error).message}` }
+    return
+  }
   if (target.dataset.placeItem) { const code=target.dataset.placeItem; const i=(inventory[code]||1)-1; const spots=homePlacements[code]||[]; spots[i]={x:Number(target.dataset.placeX),z:Number(target.dataset.placeZ)}; homePlacements[code]=spots; try{localStorage.setItem('abj-home-placements',JSON.stringify(homePlacements))}catch{}; home.render(inventory,HOME_DECOR_ITEMS,homePlacements); showHome(); return }
   if (target.dataset.cookMeal) { const ingredients=['grocery_rice','grocery_tomato','grocery_pepper']; if(ingredients.some(k=>(inventory[k]||0)<1)){target.textContent='MISSING INGREDIENTS';return} try{ await runRpc('cook_abj_meal',{p_recipe:'jollof'}); for(const k of ingredients) inventory[k]-=1; needs.hunger=Math.min(100,needs.hunger+38); needs.fun=Math.min(100,needs.fun+8); showCooking() }catch(error){target.textContent=`ERROR · ${(error as Error).message}`} return }
   if (target.id === 'leaderboard-refresh') { void loadLeaderboard(); return }
@@ -1779,7 +1914,7 @@ function frame() {
       const speed = (driving ? 9 : 3.6) * moveSpeedScale
       const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
       if (driving) {
-        if (moveAmount > 0.025) yaw += sideInput * dt * 1.35
+        if (moveAmount > 0.025) yaw -= sideInput * dt * 1.35
         moveWithCollision(forward.x * forwardInput * speed * dt, forward.z * forwardInput * speed * dt, 1.05)
       } else if (moveAmount > 0.025) {
         const worldDirection = localInputToWorld(sideInput, forwardInput, cameraYaw)
