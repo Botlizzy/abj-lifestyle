@@ -4,6 +4,7 @@ import { slideMove } from './game/collision'
 import { keyboardMovementInput, localInputToWorld } from './game/movement'
 import { collisionBoundsForMeshes } from './game/worldBounds'
 import { validateChatMessage } from './game/chat'
+import { validateStreetPlayerPose, type StreetPlayerPose } from './game/streetPresence'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
   CLOTHING_ITEMS,
@@ -29,7 +30,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 root.innerHTML = `
   <section class="loader" id="loader"><div class="brand-mark">ABJ</div><h1>ABJ LIFESTYLE</h1><p>Loading Abuja…</p><div class="progress"><i></i></div></section>
   <header class="topbar"><div class="brand"><span class="brand-mark small">A</span><div><b>ABJ LIFESTYLE</b><small>ABUJA · NIGERIA</small></div></div><div class="wallet"><span>ABJ TOKENS</span><strong id="balance">—</strong><small id="economy-state">UNAVAILABLE · SIGN IN</small></div><button class="icon-btn phone-button" id="phone-button" aria-label="Open phone">▣ PHONE</button><button class="icon-btn" id="send-button" hidden>SEND</button><button class="icon-btn" id="map-button" aria-label="Show district">MAP</button></header>
-  <aside class="district-card"><small>YOU ARE IN</small><strong id="district">WUSE</strong><span id="location">City Centre</span><small id="waypoint-status" hidden></small></aside>
+  <aside class="district-card"><small>YOU ARE IN</small><strong id="district">WUSE</strong><span id="location">City Centre</span><small id="street-online" aria-live="polite">0 PLAYERS ON STREET</small><small id="waypoint-status" hidden></small></aside>
   <div class="wallet-notifications" id="wallet-notifications" aria-live="polite" aria-atomic="false"></div>
   <div class="controls-hint"><kbd>W A S D</kbd> / arrows move <kbd>E</kbd> interact · drag the left stick; swipe right side to orbit camera</div>
   <div class="touch-pad" id="touch-controls" hidden aria-label="Analog movement controls"><label class="speed-control" for="movement-speed"><span>SPEED <b id="speed-value">55%</b></span><input id="movement-speed" type="range" min="25" max="100" value="55" step="5" aria-label="Movement speed"></label><div class="joystick-base" id="joystick-base" role="application" aria-label="Move with analog joystick"><div class="joystick-knob" id="joystick-knob"></div></div></div>
@@ -261,6 +262,7 @@ for (const x of [-0.19, -0.095, 0, 0.095, 0.19]) {
 }
 const crownMaterial = new THREE.MeshStandardMaterial({ color: '#f4c542', metalness: 0.72, roughness: 0.28 })
 const crownGroup = new THREE.Group()
+crownGroup.name = 'leaderboardCrown'
 crownGroup.visible = false
 const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.1, 20), crownMaterial)
 crownBand.position.y = 2.3
@@ -281,6 +283,7 @@ const arms: THREE.Group[] = []
 const legs: THREE.Group[] = []
 for (const side of [-1, 1]) {
   const arm = new THREE.Group()
+  arm.name = side < 0 ? 'remoteArmLeft' : 'remoteArmRight'
   arm.position.set(side * 0.43, 1.32, 0)
   const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.48, 5, 8), skinMat)
   upperArm.position.y = -0.32
@@ -302,6 +305,7 @@ for (const side of [-1, 1]) {
   arms.push(arm)
 
   const leg = new THREE.Group()
+  leg.name = side < 0 ? 'remoteLegLeft' : 'remoteLegRight'
   leg.position.set(side * 0.19, 0.68, 0)
   const trousers = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.45, 5, 8), toon('#31525a'))
   trousers.position.y = -0.28
@@ -319,6 +323,7 @@ avatarShadow.rotation.x = -Math.PI / 2
 avatarShadow.position.y = 0.025
 avatar.add(avatarShadow)
 const avatarBeacon = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.045, 6, 24), new THREE.MeshBasicMaterial({ color: '#f4c56c' }))
+avatarBeacon.name = 'avatarBeacon'
 avatarBeacon.rotation.x = Math.PI / 2
 avatarBeacon.position.y = 0.06
 avatar.add(avatarBeacon)
@@ -454,6 +459,28 @@ let authMode: 'signin' | 'signup' = 'signin'
 let recoveryInProgress = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery'
 let realtimeChannel: any = null
 let walletNotificationChannel: any = null
+let streetChannel: any = null
+let streetRoomCity: string | null = null
+let streetChannelReady = false
+let streetSequence = 0
+let lastStreetBroadcastAt = 0
+const streetSessionId = globalThis.crypto?.randomUUID?.() || `tab-${Math.random().toString(36).slice(2)}`
+type RemoteStreetPlayer = {
+  root: THREE.Group
+  avatar: THREE.Group
+  target: THREE.Vector3
+  yaw: number
+  sequence: number
+  lastSeenAt: number
+  moving: boolean
+  shirtMaterial: THREE.Material
+  nameTag: THREE.Sprite
+  leftArm: THREE.Object3D | null
+  rightArm: THREE.Object3D | null
+  leftLeg: THREE.Object3D | null
+  rightLeg: THREE.Object3D | null
+}
+const remoteStreetPlayers = new Map<string, RemoteStreetPlayer>()
 const seenWalletNotificationIds = new Set<string>()
 type ChatRow = { id: number | string; user_id: string; recipient_id?: string | null; username: string; body: string; created_at: string }
 type ChatTarget = { id: string; username: string }
@@ -579,6 +606,7 @@ function startGame(profile: PlayerProfile) {
   setEconomyState('CONNECTED · SIGNED IN')
   subscribeLeaderboard()
   subscribeWalletNotifications()
+  startStreetPresence()
   void refreshPlayerCrown()
   void refreshLifestyleInventory().catch(error => console.warn('Lifestyle inventory is unavailable:', error))
 }
@@ -618,6 +646,186 @@ function unsubscribeLeaderboard() {
   if (supabase && realtimeChannel) {
     void supabase.removeChannel(realtimeChannel)
     realtimeChannel = null
+  }
+}
+function updateStreetPlayerCount() {
+  const count = document.querySelector<HTMLElement>('#street-online')
+  if (count) count.textContent = `${remoteStreetPlayers.size} ${remoteStreetPlayers.size === 1 ? 'PLAYER' : 'PLAYERS'} ON STREET`
+}
+function removeRemoteStreetPlayer(userId: string) {
+  const player = remoteStreetPlayers.get(userId)
+  if (!player) return
+  scene.remove(player.root)
+  player.shirtMaterial.dispose()
+  const nameMaterial = player.nameTag.material as THREE.SpriteMaterial
+  nameMaterial.map?.dispose()
+  nameMaterial.dispose()
+  remoteStreetPlayers.delete(userId)
+  updateStreetPlayerCount()
+}
+function createRemoteStreetPlayer(pose: StreetPlayerPose): RemoteStreetPlayer | null {
+  if (remoteStreetPlayers.size >= 24) return null
+  const palette = ['#547fa8', '#96664f', '#6f8a55', '#9a668c', '#4c8e88', '#bb8243']
+  const colorIndex = Array.from(pose.user_id).reduce((sum, char) => sum + char.charCodeAt(0), 0) % palette.length
+  const rootGroup = new THREE.Group()
+  const remoteAvatar = new THREE.Group()
+  const shirtMaterial = toon(palette[colorIndex]!)
+  const remoteBox = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number) => {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.y = y
+    remoteAvatar.add(mesh)
+    return mesh
+  }
+  remoteBox(new THREE.CapsuleGeometry(0.35, 0.72, 4, 8), shirtMaterial, 1.04)
+  remoteBox(new THREE.CylinderGeometry(0.13, 0.16, 0.2, 8), skinMat, 1.55)
+  remoteBox(new THREE.SphereGeometry(0.34, 10, 8), skinMat, 1.84)
+  remoteBox(new THREE.SphereGeometry(0.36, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat, 2.01)
+  const leftArm = new THREE.Group(); leftArm.name = 'remoteArmLeft'; leftArm.position.set(-0.4, 1.31, 0)
+  const rightArm = new THREE.Group(); rightArm.name = 'remoteArmRight'; rightArm.position.set(0.4, 1.31, 0)
+  for (const arm of [leftArm, rightArm]) {
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.53, 4, 7), skinMat)
+    limb.position.y = -0.31
+    arm.add(limb)
+    remoteAvatar.add(arm)
+  }
+  const leftLeg = new THREE.Group(); leftLeg.name = 'remoteLegLeft'; leftLeg.position.set(-0.17, 0.68, 0)
+  const rightLeg = new THREE.Group(); rightLeg.name = 'remoteLegRight'; rightLeg.position.set(0.17, 0.68, 0)
+  for (const leg of [leftLeg, rightLeg]) {
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 7), toon('#31525a'))
+    limb.position.y = -0.26
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.38), toon('#f0e7d6'))
+    shoe.position.set(0, -0.55, 0.1)
+    leg.add(limb, shoe)
+    remoteAvatar.add(leg)
+  }
+  const leftEye = remoteBox(new THREE.SphereGeometry(0.035, 6, 5), eyeWhite, 1.87)
+  leftEye.position.x = -0.1; leftEye.position.z = 0.3
+  const rightEye = remoteBox(new THREE.SphereGeometry(0.035, 6, 5), eyeWhite, 1.87)
+  rightEye.position.x = 0.1; rightEye.position.z = 0.3
+
+  const tagCanvas = document.createElement('canvas')
+  tagCanvas.width = 384
+  tagCanvas.height = 80
+  const context = tagCanvas.getContext('2d')!
+  context.fillStyle = 'rgba(22,35,39,.82)'
+  context.roundRect(5, 5, 374, 70, 22)
+  context.fill()
+  context.font = '700 34px system-ui'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillStyle = '#fff1c7'
+  context.fillText(pose.username, 192, 40, 350)
+  const texture = new THREE.CanvasTexture(tagCanvas)
+  const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }))
+  nameTag.scale.set(3.7, 0.78, 1)
+  nameTag.position.y = 2.85
+  rootGroup.add(remoteAvatar, nameTag)
+  rootGroup.position.set(pose.x, 0, pose.z)
+  scene.add(rootGroup)
+  const player: RemoteStreetPlayer = {
+    root: rootGroup, avatar: remoteAvatar, target: new THREE.Vector3(pose.x, 0, pose.z), yaw: pose.yaw,
+    sequence: pose.seq, lastSeenAt: performance.now(), moving: false, shirtMaterial, nameTag,
+    leftArm, rightArm, leftLeg, rightLeg,
+  }
+  remoteStreetPlayers.set(pose.user_id, player)
+  updateStreetPlayerCount()
+  return player
+}
+function applyStreetPose(value: unknown, city = streetRoomCity) {
+  if (!currentUser || !city) return
+  const pose = validateStreetPlayerPose(value, currentUser.id, city)
+  if (!pose) return
+  let player = remoteStreetPlayers.get(pose.user_id)
+  if (!player) player = createRemoteStreetPlayer(pose) || undefined
+  if (!player) return
+  if (pose.seq <= player.sequence) {
+    player.lastSeenAt = performance.now()
+    return
+  }
+  const nextPosition = new THREE.Vector3(pose.x, 0, pose.z)
+  player.moving = player.target.distanceToSquared(nextPosition) > 0.0004
+  player.target.copy(nextPosition)
+  player.yaw = pose.yaw
+  player.sequence = pose.seq
+  player.lastSeenAt = performance.now()
+}
+function syncStreetPresence(channel: any, city: string) {
+  const present = new Set<string>()
+  const state = channel.presenceState() as Record<string, unknown>
+  for (const value of Object.values(state)) {
+    if (!Array.isArray(value)) continue
+    for (const presence of value) {
+      const pose = validateStreetPlayerPose(presence, currentUser?.id || '', city)
+      if (!pose) continue
+      present.add(pose.user_id)
+      applyStreetPose(pose, city)
+    }
+  }
+  for (const userId of remoteStreetPlayers.keys()) if (!present.has(userId)) removeRemoteStreetPlayer(userId)
+  updateStreetPlayerCount()
+}
+function sendStreetPose() {
+  if (!streetChannelReady || !streetChannel || !currentUser || !playerProfile || !streetRoomCity || !active || flightState) return
+  const pose: StreetPlayerPose = {
+    user_id: currentUser.id,
+    username: playerProfile.username,
+    city: streetRoomCity,
+    x: THREE.MathUtils.clamp(position.x, -115, 115),
+    z: THREE.MathUtils.clamp(position.z, -115, 115),
+    yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)),
+    seq: ++streetSequence,
+  }
+  void streetChannel.send({ type: 'broadcast', event: 'player_position', payload: pose }).then((result: { error?: unknown }) => {
+    if (result?.error) console.warn('Could not update your street position:', result.error)
+  }).catch((error: unknown) => console.warn('Street position update failed:', error))
+}
+function stopStreetPresence() {
+  streetChannelReady = false
+  streetRoomCity = null
+  if (supabase && streetChannel) void supabase.removeChannel(streetChannel)
+  streetChannel = null
+  for (const userId of [...remoteStreetPlayers.keys()]) removeRemoteStreetPlayer(userId)
+  updateStreetPlayerCount()
+}
+function startStreetPresence() {
+  if (!supabase || !currentUser || !playerProfile || !active || flightState) return
+  if (streetChannel && streetRoomCity === currentCity) return
+  stopStreetPresence()
+  const city = currentCity
+  const channel = supabase.channel(`abj-street-${city}`, { config: { presence: { key: `${currentUser.id}:${streetSessionId}` }, broadcast: { self: false } } })
+    .on('presence', { event: 'sync' }, () => syncStreetPresence(channel, city))
+    .on('broadcast', { event: 'player_position' }, ({ payload }: { payload: unknown }) => applyStreetPose(payload, city))
+  streetChannel = channel
+  streetRoomCity = city
+  streetSequence = 0
+  lastStreetBroadcastAt = 0
+  channel.subscribe((status: string) => {
+    if (streetChannel !== channel) return
+    if (status === 'SUBSCRIBED') {
+      streetChannelReady = true
+      const initialPose: StreetPlayerPose = { user_id: currentUser!.id, username: playerProfile!.username, city, x: position.x, z: position.z, yaw, seq: streetSequence }
+      void Promise.resolve(channel.track(initialPose)).then(() => {
+        if (streetChannel === channel) sendStreetPose()
+      }).catch((error: unknown) => console.warn('Could not join the street presence:', error))
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      streetChannelReady = false
+      console.warn(`Street presence is unavailable (${status}); check the existing Supabase Realtime connection.`)
+    }
+  })
+}
+function updateRemoteStreetPlayers(dt: number, now: number) {
+  for (const [userId, player] of remoteStreetPlayers) {
+    if (now - player.lastSeenAt > 6_000) { removeRemoteStreetPlayer(userId); continue }
+    const error = player.root.position.distanceTo(player.target)
+    if (error > 7) player.root.position.copy(player.target)
+    else player.root.position.lerp(player.target, 1 - Math.exp(-12 * dt))
+    const angleDelta = Math.atan2(Math.sin(player.yaw - player.root.rotation.y), Math.cos(player.yaw - player.root.rotation.y))
+    player.root.rotation.y += angleDelta * (1 - Math.exp(-12 * dt))
+    const stride = player.moving ? Math.sin(now * 0.009) * 0.42 : 0
+    if (player.leftLeg) player.leftLeg.rotation.x = stride
+    if (player.rightLeg) player.rightLeg.rotation.x = -stride
+    if (player.leftArm) player.leftArm.rotation.x = -stride * 0.72
+    if (player.rightArm) player.rightArm.rotation.x = stride * 0.72
   }
 }
 function showIncomingTransferNotification(senderUsername: string, amount: number) {
@@ -1356,6 +1564,7 @@ function beginFlight(destinationCode: string) {
   const destination = FLIGHT_DESTINATIONS.find(item => item.code === destinationCode)
   const target = toAbuja ? ABUJA_AIRPORT_POSITION.clone() : destination ? new THREE.Vector3(destination.x, 0, destination.z) : null
   if (!target) throw new Error('That destination is not available.')
+  stopStreetPresence()
   resting = null
   flightState = { from: position.clone(), to: target, elapsed: 0, landingCity: toAbuja ? 'abuja' : destinationCode }
   driving = false
@@ -1374,6 +1583,7 @@ function visitHome() {
   position.set(HOME_POSITION.x, 0, HOME_POSITION.z + 3)
   avatar.position.copy(position)
   yaw = 0
+  startStreetPresence()
   panel.setAttribute('hidden', '')
 }
 function interact() {
@@ -1830,6 +2040,7 @@ async function signOut(message = 'You have signed out.') {
   stopLiveChat()
   unsubscribeLeaderboard()
   unsubscribeWalletNotifications()
+  stopStreetPresence()
   if (supabase) { try { await supabase.auth.signOut() } catch (error) { console.warn('Remote sign-out failed:', error) } }
   playerProfile = null
   currentUser = null
@@ -2022,6 +2233,7 @@ function frame() {
         avatar.position.copy(position)
         avatar.visible = true
         airplane.group.position.set(position.x, 1.8, position.z)
+        startStreetPresence()
         const destinationName = currentCity === 'abuja' ? 'Abuja' : FLIGHT_DESTINATIONS.find(item => item.code === currentCity)?.name || currentCity
         openPanel(`Landed in ${destinationName}`, 'FLIGHT ARRIVAL', 'Your flight is complete. Walk around the destination or use the airport for a return trip.')
       }
@@ -2075,6 +2287,12 @@ function frame() {
       }
       if (mapWaypoint) waypointLine.geometry.setFromPoints([new THREE.Vector3(position.x, 0.3, position.z), new THREE.Vector3(mapWaypoint.x, 0.3, mapWaypoint.z)])
       updateDistrictAndMarker()
+    }
+    const now = performance.now()
+    updateRemoteStreetPlayers(dt, now)
+    if (now - lastStreetBroadcastAt >= 150) {
+      lastStreetBroadcastAt = now
+      sendStreetPose()
     }
     const focus = flightState ? airplane.group.position : resting === 'bed' ? position.clone().setY(1) : resting === 'chair' ? position.clone().setY(0.4) : position
     const insideHome = !flightState && currentCity === 'abuja' && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 9
