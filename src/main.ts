@@ -1,7 +1,7 @@
 import './styles/main.css'
 import * as THREE from 'three'
 import { slideMove } from './game/collision'
-import { localInputToWorld } from './game/movement'
+import { keyboardMovementInput, localInputToWorld } from './game/movement'
 import { collisionBoundsForMeshes } from './game/worldBounds'
 import { validateChatMessage } from './game/chat'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -30,7 +30,7 @@ root.innerHTML = `
   <section class="loader" id="loader"><div class="brand-mark">ABJ</div><h1>ABJ LIFESTYLE</h1><p>Loading Abuja…</p><div class="progress"><i></i></div></section>
   <header class="topbar"><div class="brand"><span class="brand-mark small">A</span><div><b>ABJ LIFESTYLE</b><small>ABUJA · NIGERIA</small></div></div><div class="wallet"><span>ABJ TOKENS</span><strong id="balance">—</strong><small id="economy-state">UNAVAILABLE · SIGN IN</small></div><button class="icon-btn phone-button" id="phone-button" aria-label="Open phone">▣ PHONE</button><button class="icon-btn" id="send-button" hidden>SEND</button><button class="icon-btn" id="map-button" aria-label="Show district">MAP</button></header>
   <aside class="district-card"><small>YOU ARE IN</small><strong id="district">WUSE</strong><span id="location">City Centre</span><small id="waypoint-status" hidden></small></aside>
-  <div class="controls-hint"><kbd>W A S D</kbd> move <kbd>E</kbd> interact <kbd>SHIFT</kbd> drive · drag the mobile stick to move</div>
+  <div class="controls-hint"><kbd>W A S D</kbd> / arrows move <kbd>E</kbd> interact · drag the left stick; swipe right side to orbit camera</div>
   <div class="touch-pad" id="touch-controls" hidden aria-label="Analog movement controls"><label class="speed-control" for="movement-speed"><span>SPEED <b id="speed-value">55%</b></span><input id="movement-speed" type="range" min="25" max="100" value="55" step="5" aria-label="Movement speed"></label><div class="joystick-base" id="joystick-base" role="application" aria-label="Move with analog joystick"><div class="joystick-knob" id="joystick-knob"></div></div></div>
   <button class="interact" id="interact" hidden>INTERACT</button>
   <section class="welcome" id="welcome"><form class="welcome-card auth-card" id="auth-form" novalidate><div class="eyebrow">A CITY OF POSSIBILITIES</div><h1>Find your<br><em>own way.</em></h1><p>Work, explore and make your name across the capital.</p><div class="auth-mode"><button type="button" data-auth-mode="signin" class="selected">SIGN IN</button><button type="button" data-auth-mode="signup">CREATE ACCOUNT</button></div><label class="auth-field username-field" id="signup-username-field" hidden>USERNAME<input id="auth-username" name="username" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" autocomplete="username"></label><label class="auth-field origin-field" id="signup-origin-field" hidden>CHOOSE YOUR ORIGIN<select name="origin" id="auth-origin"><option value="Lapo">Lapo · Wuse</option><option value="Nepo">Nepo · Maitama</option></select></label><label class="auth-field">EMAIL<input id="auth-email" name="email" type="email" autocomplete="email" required></label><label class="auth-field">PASSWORD<div class="password-entry"><input id="auth-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="auth-password" aria-pressed="false">SHOW PASSWORD</button></div></label><button class="primary auth-submit" id="auth-submit">SIGN IN</button><button type="button" class="forgot-password" id="forgot-password">FORGOT PASSWORD?</button><p class="form-message" id="auth-message" role="status" aria-live="polite"></p><div class="welcome-foot">Secure account required · ABJ tokens are managed by the game service</div></form></section><section class="welcome" id="password-recovery-screen" hidden><form class="welcome-card auth-card" id="password-recovery-form"><div class="eyebrow">ACCOUNT RECOVERY</div><h1>Choose a<br><em>new password.</em></h1><p>Set a new password for your ABJ Lifestyle account.</p><label class="auth-field">NEW PASSWORD<div class="password-entry"><input id="recovery-password" name="password" type="password" autocomplete="new-password" required><button type="button" class="password-toggle" data-password-toggle="recovery-password" aria-pressed="false">SHOW PASSWORD</button></div></label><label class="auth-field">CONFIRM PASSWORD<div class="password-entry"><input id="recovery-confirm" name="confirm" type="password" autocomplete="new-password" required><button type="button" class="password-toggle" data-password-toggle="recovery-confirm" aria-pressed="false">SHOW PASSWORD</button></div></label><button class="primary auth-submit">UPDATE PASSWORD</button><p class="form-message" id="recovery-message" role="status" aria-live="polite"></p></form></section>
@@ -211,6 +211,21 @@ for (const x of [-0.19, -0.095, 0, 0.095, 0.19]) {
   curl.position.set(x, 2.16 - Math.abs(x) * 0.18, 0.055)
   avatar.add(curl)
 }
+const crownMaterial = new THREE.MeshStandardMaterial({ color: '#f4c542', metalness: 0.72, roughness: 0.28 })
+const crownGroup = new THREE.Group()
+crownGroup.visible = false
+const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.1, 20), crownMaterial)
+crownBand.position.y = 2.3
+crownBand.castShadow = true
+crownGroup.add(crownBand)
+for (let i = 0; i < 5; i += 1) {
+  const angle = (i / 5) * Math.PI * 2
+  const point = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.23, 5), crownMaterial)
+  point.position.set(Math.cos(angle) * 0.25, 2.43, Math.sin(angle) * 0.25)
+  point.castShadow = true
+  crownGroup.add(point)
+}
+avatar.add(crownGroup)
 const shirtMark = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.045), toon('#f2ca76'))
 shirtMark.position.set(0, 1.02, 0.37)
 avatar.add(shirtMark)
@@ -355,7 +370,10 @@ let position = new THREE.Vector3(-8, 0, 0)
 let yaw = 0
 // Keep the follow-camera heading independent from avatar facing; tying them together
 // makes held analog input rotate its own basis and can spin the camera indefinitely.
-const cameraYaw = 0
+let cameraYaw = 0
+let cameraPitch = 0
+let cameraPointer: number | null = null
+let cameraLastPointer = { x: 0, y: 0 }
 let nearby: Place | null = null
 let mapWaypoint: Place | null = null
 const waypointLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#f3b341', transparent: true, opacity: 0.86 }))
@@ -380,6 +398,7 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | un
 const supabase: SupabaseClient | null = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null
 let currentUser: { id: string; email?: string } | null = null
 let playerProfile: PlayerProfile | null = null
+let playerLeaderboardRank: number | null = null
 let authMode: 'signin' | 'signup' = 'signin'
 let recoveryInProgress = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery'
 let realtimeChannel: any = null
@@ -440,6 +459,8 @@ function showWelcome(message = '') {
   active = false
   playerProfile = null
   currentUser = null
+  playerLeaderboardRank = null
+  crownGroup.visible = false
   tokens = 0
   inventory = {}
   equippedOutfit = 'starter'
@@ -467,6 +488,23 @@ async function loadProfile(id: string) {
   setEconomyState('CONNECTED · SIGNED IN')
   return profile
 }
+function setPlayerLeaderboardRank(entries: any[]) {
+  const ownRow = playerProfile && entries.find(entry => typeof entry?.username === 'string' && entry.username.toLowerCase() === playerProfile!.username.toLowerCase())
+  playerLeaderboardRank = ownRow ? (Number(ownRow.rank) || entries.indexOf(ownRow) + 1) : null
+  crownGroup.visible = playerLeaderboardRank !== null && playerLeaderboardRank <= 3
+  crownMaterial.color.set(playerLeaderboardRank === 2 ? '#c7d0d6' : playerLeaderboardRank === 3 ? '#c7864b' : '#f4c542')
+}
+async function refreshPlayerCrown() {
+  if (!currentUser || !supabase) { setPlayerLeaderboardRank([]); return }
+  try {
+    const { data, error } = await supabase.rpc('get_top_players')
+    if (error) throw error
+    setPlayerLeaderboardRank(Array.isArray(data) ? data : [])
+  } catch (error) {
+    console.warn('Could not refresh leaderboard crown:', error)
+    setPlayerLeaderboardRank([])
+  }
+}
 function startGame(profile: PlayerProfile) {
   Object.assign(needs, { hunger: 82, energy: 88, fun: 74, social: 65, hygiene: 91, bladder: 54 })
   origin = profile.origin
@@ -483,6 +521,7 @@ function startGame(profile: PlayerProfile) {
   document.querySelector('#loader')!.classList.add('done')
   setEconomyState('CONNECTED · SIGNED IN')
   subscribeLeaderboard()
+  void refreshPlayerCrown()
   void refreshLifestyleInventory().catch(error => console.warn('Lifestyle inventory is unavailable:', error))
 }
 async function enterWithUser(user: { id: string; email?: string }) {
@@ -511,6 +550,7 @@ function subscribeLeaderboard() {
   if (!supabase || realtimeChannel) return
   try {
     realtimeChannel = supabase.channel('abj-profile-leaderboard').on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+      void refreshPlayerCrown()
       const leaderboard = document.querySelector('#leaderboard-rows')
       if (leaderboard && !panel.hidden) void loadLeaderboard()
     }).subscribe()
@@ -542,6 +582,7 @@ async function syncAfterTransaction() {
   if (!currentUser) throw new Error('Your session is no longer available. Sign in again.')
   try {
     const profile = await loadProfile(currentUser.id)
+    await refreshPlayerCrown()
     if (!panel.hidden && document.querySelector('#leaderboard-rows')) void loadLeaderboard()
     return profile
   } catch (error) {
@@ -640,6 +681,7 @@ async function loadLeaderboard() {
     const { data, error } = await supabase.rpc('get_top_players')
     if (error) throw new Error(error.message)
     if (!Array.isArray(data)) throw new Error('Leaderboard response was not a ranked row list.')
+    setPlayerLeaderboardRank(data)
     if (!data.length) { state.textContent = 'No ranked players yet.'; return }
     state.textContent = `Showing ${Math.min(data.length, 50)} of the top 50 players.`
     data.slice(0, 50).forEach((entry: any, index: number) => {
@@ -650,7 +692,7 @@ async function loadLeaderboard() {
       if (rank === 1) rankEl.setAttribute('aria-label', 'Gold medal')
       else if (rank === 2) rankEl.setAttribute('aria-label', 'Silver medal')
       else if (rank === 3) rankEl.setAttribute('aria-label', 'Bronze medal')
-      setText(row, 'strong', 'rank-name', typeof entry?.username === 'string' ? entry.username : 'Unknown player')
+      setText(row, 'strong', 'rank-name', `${rank <= 3 ? '♛ ' : ''}${typeof entry?.username === 'string' ? entry.username : 'Unknown player'}`)
       setText(row, 'span', 'rank-balance', `${Number(entry?.abj_tokens || 0).toLocaleString()} ABJ`)
       rows.append(row)
     })
@@ -1357,6 +1399,29 @@ joystickBase.addEventListener('pointerup', event => { if (event.pointerId === jo
 joystickBase.addEventListener('pointercancel', releaseJoystick)
 joystickBase.addEventListener('lostpointercapture', releaseJoystick)
 
+// The right half of the play screen is a drag-to-orbit camera pad; the left joystick remains independent.
+const gameCanvas = renderer.domElement
+gameCanvas.style.touchAction = 'none'
+gameCanvas.addEventListener('pointerdown', event => {
+  if (!active || event.clientX < window.innerWidth * 0.48 || event.target === joystickBase || joystickBase.contains(event.target as Node)) return
+  cameraPointer = event.pointerId
+  cameraLastPointer = { x: event.clientX, y: event.clientY }
+  gameCanvas.setPointerCapture(event.pointerId)
+  event.preventDefault()
+})
+gameCanvas.addEventListener('pointermove', event => {
+  if (event.pointerId !== cameraPointer) return
+  const dx = event.clientX - cameraLastPointer.x
+  const dy = event.clientY - cameraLastPointer.y
+  cameraLastPointer = { x: event.clientX, y: event.clientY }
+  cameraYaw += dx * 0.008
+  cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.012, -2, 4)
+  event.preventDefault()
+})
+const releaseCameraPointer = (event: PointerEvent) => { if (event.pointerId === cameraPointer) cameraPointer = null }
+gameCanvas.addEventListener('pointerup', releaseCameraPointer)
+gameCanvas.addEventListener('pointercancel', releaseCameraPointer)
+
 addEventListener('keydown', event => {
   if ((event.target as HTMLElement | null)?.matches('input,textarea,select')) return
   keys.add(event.key.toLowerCase())
@@ -1364,8 +1429,8 @@ addEventListener('keydown', event => {
   if (event.key.toLowerCase() === 'e') interact()
 })
 addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
-addEventListener('blur', () => { keys.clear(); releaseJoystick() })
-document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); releaseJoystick() } })
+addEventListener('blur', () => { keys.clear(); releaseJoystick(); cameraPointer = null })
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); releaseJoystick(); cameraPointer = null } })
 interactButton.addEventListener('click', interact)
 document.querySelector('#phone-button')!.addEventListener('click', showPhone)
 document.querySelector('#map-button')!.addEventListener('click', () => showLeaderboardMap())
@@ -1682,8 +1747,9 @@ function frame() {
   requestAnimationFrame(frame)
   const dt = Math.min(clock.getDelta(), 0.05)
   if (active) {
-    const forwardInput = joystickPointer !== null ? touchMove.y : Number(keys.has('w')) - Number(keys.has('s'))
-    const sideInput = joystickPointer !== null ? touchMove.x : Number(keys.has('d')) - Number(keys.has('a'))
+    const keyboardInput = keyboardMovementInput(keys)
+    const forwardInput = joystickPointer !== null ? touchMove.y : keyboardInput.forward
+    const sideInput = joystickPointer !== null ? touchMove.x : keyboardInput.side
     const moveAmount = Math.min(1, Math.hypot(forwardInput, sideInput))
     if (flightState) {
       flightState.elapsed += dt
@@ -1743,7 +1809,8 @@ function frame() {
     }
     const focus = flightState ? airplane.group.position : position
     const insideHome = !flightState && currentCity === 'abuja' && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 9
-    const desired = focus.clone().add(insideHome ? new THREE.Vector3(Math.sin(cameraYaw) * -8, 9.5, Math.cos(cameraYaw) * -8) : new THREE.Vector3(Math.sin(cameraYaw) * -8, 6, Math.cos(cameraYaw) * -8))
+    const cameraHeight = THREE.MathUtils.clamp((insideHome ? 9.5 : 6) + cameraPitch, 3, 13)
+    const desired = focus.clone().add(new THREE.Vector3(Math.sin(cameraYaw) * -8, cameraHeight, Math.cos(cameraYaw) * -8))
     camera.position.lerp(desired, 1 - Math.exp(-7 * dt))
     camera.lookAt(focus.x, focus.y + 1.3, focus.z)
   } else {
