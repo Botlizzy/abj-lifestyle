@@ -228,4 +228,6 @@ GRANT EXECUTE ON FUNCTION public.get_abj_admin_users(text, integer, integer) TO 
 GRANT EXECUTE ON FUNCTION public.admin_set_abj_user_restriction(text, integer, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_lift_abj_user_restriction(text, text) TO authenticated;
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;

@@ -137,49 +137,78 @@ for (let i = 0; i < 7; i += 1) {
   scene.add(leaves)
 }
 
-// Human-proportioned avatar built from lightweight meshes, with a face, neck, hair and separate limbs.
+// Three-step cel shading keeps the player readable against the detailed city scene.
+const toonRamp = new THREE.DataTexture(new Uint8Array([
+  58, 58, 58, 255,
+  142, 142, 142, 255,
+  238, 238, 238, 255,
+]), 3, 1, THREE.RGBAFormat)
+toonRamp.magFilter = THREE.NearestFilter
+toonRamp.minFilter = THREE.NearestFilter
+toonRamp.generateMipmaps = false
+toonRamp.needsUpdate = true
+const toon = (color: string) => new THREE.MeshToonMaterial({ color, gradientMap: toonRamp })
+
+// The slightly oversized head, clear face and bold colors give the player a friendly cartoon look.
 const avatar = new THREE.Group()
 scene.add(avatar)
-const skinMat = mat('#87563e')
-const shirtMat = mat('#e07b45')
+const skinMat = toon('#91563d')
+const shirtMat = toon('#ec7541')
 const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.78, 6, 12), shirtMat)
 body.position.y = 1.03
 body.castShadow = true
 avatar.add(body)
-const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.24, 12), skinMat)
-neck.position.y = 1.53
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.24, 10), skinMat)
+neck.position.y = 1.56
 avatar.add(neck)
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), skinMat)
-head.scale.set(0.94, 1.08, 0.9)
-head.position.y = 1.83
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), skinMat)
+head.scale.set(0.97, 1.06, 0.91)
+head.position.y = 1.84
 head.castShadow = true
 avatar.add(head)
-const eyeMat = mat('#171c1b', 0.42)
-const eyeWhite = mat('#f0e7d9', 0.65)
+const eyeMat = toon('#241a17')
+const eyeWhite = toon('#fff2dd')
+const eyeGlintMat = toon('#ffffff')
 for (const x of [-0.105, 0.105]) {
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 8), eyeWhite)
-  eye.position.set(x, 1.86, 0.284)
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.071, 12, 10), eyeWhite)
+  eye.position.set(x * 1.2, 1.91, 0.338)
   avatar.add(eye)
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), eyeMat)
-  pupil.position.set(x, 1.86, 0.321)
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), eyeMat)
+  pupil.position.set(x * 1.2, 1.908, 0.397)
   avatar.add(pupil)
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.04), mat('#35251f'))
-  brow.position.set(x, 1.925, 0.29)
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), eyeGlintMat)
+  glint.position.set(x * 1.2 - 0.012, 1.932, 0.422)
+  avatar.add(glint)
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.045), toon('#39251f'))
+  brow.position.set(x * 1.2, 2.015, 0.34)
   avatar.add(brow)
 }
-const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mat('#98684e'))
-nose.position.set(0, 1.76, 0.31)
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), toon('#a76c50'))
+nose.position.set(0, 1.81, 0.391)
 avatar.add(nose)
+const smileCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.105, 1.735, 0.337),
+  new THREE.Vector3(0, 1.705, 0.35),
+  new THREE.Vector3(0.105, 1.735, 0.337),
+])
+const smile = new THREE.Mesh(new THREE.TubeGeometry(smileCurve, 10, 0.012, 6, false), toon('#482820'))
+avatar.add(smile)
 for (const side of [-1, 1]) {
-  const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), skinMat)
+  const ear = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), skinMat)
   ear.scale.set(0.65, 1, 0.7)
-  ear.position.set(side * 0.3, 1.81, 0.01)
+  ear.position.set(side * 0.34, 1.83, 0.01)
   avatar.add(ear)
 }
-const hair = new THREE.Mesh(new THREE.SphereGeometry(0.33, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), mat('#171b18'))
-hair.position.y = 1.94
+const hairMat = toon('#211d1b')
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat)
+hair.position.y = 1.99
 avatar.add(hair)
-const shirtMark = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.045), mat('#efc879'))
+for (const x of [-0.19, -0.095, 0, 0.095, 0.19]) {
+  const curl = new THREE.Mesh(new THREE.SphereGeometry(0.105, 9, 7), hairMat)
+  curl.position.set(x, 2.16 - Math.abs(x) * 0.18, 0.055)
+  avatar.add(curl)
+}
+const shirtMark = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.045), toon('#f2ca76'))
 shirtMark.position.set(0, 1.02, 0.37)
 avatar.add(shirtMark)
 const arms: THREE.Group[] = []
@@ -208,11 +237,11 @@ for (const side of [-1, 1]) {
 
   const leg = new THREE.Group()
   leg.position.set(side * 0.19, 0.68, 0)
-  const trousers = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.45, 5, 8), mat('#344b50'))
+  const trousers = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.45, 5, 8), toon('#31525a'))
   trousers.position.y = -0.28
   trousers.castShadow = true
   leg.add(trousers)
-  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.44), mat('#f0e7d6'))
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.17, 0.46), toon('#f0e7d6'))
   shoe.position.set(0, -0.58, 0.12)
   shoe.castShadow = true
   leg.add(shoe)
@@ -527,12 +556,12 @@ function setText(parent: Element, tag: string, className: string, text: string) 
 }
 function applyOutfit(code: string) {
   const outfit = CLOTHING_ITEMS.find(item => item.code === code)
-  const shirt = body.material as THREE.MeshStandardMaterial
-  shirt.color.set(outfit?.color ?? '#e07b45')
-  shirtMark.material && ((shirtMark.material as THREE.MeshStandardMaterial).color.set(outfit?.secondaryColor ?? '#efc879'))
+  const shirt = body.material as THREE.MeshToonMaterial
+  shirt.color.set(outfit?.color ?? '#ec7541')
+  shirtMark.material && ((shirtMark.material as THREE.MeshToonMaterial).color.set(outfit?.secondaryColor ?? '#f2ca76'))
   for (const leg of legs) {
     const trousers = leg.children[0] as THREE.Mesh
-    ;(trousers.material as THREE.MeshStandardMaterial).color.set(outfit?.secondaryColor ?? '#344b50')
+    ;(trousers.material as THREE.MeshToonMaterial).color.set(outfit?.secondaryColor ?? '#31525a')
   }
 }
 async function refreshLifestyleInventory() {
@@ -546,7 +575,7 @@ async function refreshLifestyleInventory() {
   home.render(inventory, HOME_DECOR_ITEMS)
 }
 function showWallet() {
-  openPanel('ABJ Wallet', 'SECURE TRANSFERS', 'Transfers are processed by the authenticated database RPC.')
+  openPanel('ABJ Wallet', 'PLAYER-TO-PLAYER TRANSFERS', 'Send ABJ Tokens to another player by username. Self-transfers are blocked; the authenticated database verifies each transfer.')
   if (!playerProfile) { setText(panelBody, 'p', 'notice', 'Sign in to use your wallet.'); return }
   const form = document.createElement('form')
   form.id = 'transfer-form'
@@ -803,7 +832,12 @@ async function loadAdminUsers() {
       }
       row.append(actions); rows.append(row)
     }
-  } catch (error) { status.textContent = `User list unavailable: ${(error as Error).message}` }
+  } catch (error) {
+    const detail = (error as Error).message
+    status.textContent = /get_abj_account_access_status|PGRST202|schema cache/i.test(detail)
+      ? 'Admin Users setup is pending. Apply 20261209205200_abj_admin_user_controls.sql after the Auth/wallet and lifestyle migrations, then reload the page.'
+      : `User list unavailable: ${detail}`
+  }
 }
 function showSettings() {
   openPanel('Settings', 'PREFERENCES', 'Move with the analog joystick or WASD. Interact with E. Use the car to travel around the city; flights leave from airports.')
