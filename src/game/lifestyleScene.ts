@@ -61,6 +61,11 @@ export function buildStarterHome(scene: THREE.Scene, mat: MaterialFactory) {
   addBox(5.0, 0.45, -5.48, 3.0, 0.08, 0.18, mat('#8b6947'))
   addBox(5.0, 0.53, -5.48, 2.55, 1.2, 0.08, mat('#6b8990'))
 
+  // A dining chair is placed beside the table and can be used as a sit interaction.
+  addBox(-3.45, 0.42, -1.3, 0.78, 0.18, 0.76, mat('#8b5e40'))
+  addBox(-3.88, 0.58, -1.3, 0.15, 0.82, 0.76, mat('#744a35'))
+  for (const x of [-3.78, -3.12]) for (const z of [-1.58, -1.02]) addBox(x, 0, z, 0.12, 0.43, 0.12, trim)
+
   // Private bathroom nook: low divider, toilet bowl and cistern.
   addBox(3.0, 0.42, 2.55, 0.18, 2.15, 4.9, mat('#d8c8ad'), true)
   addBox(5.15, 0.42, 4.35, 4.1, 2.15, 0.18, mat('#d8c8ad'), true)
@@ -97,7 +102,11 @@ export function buildStarterHome(scene: THREE.Scene, mat: MaterialFactory) {
   function setWallColor(color: string): void {
     ;(wall as THREE.MeshStandardMaterial).color.set(color)
   }
-  return { shell, furniture, render, setWallColor, solids }
+  const interactions = [
+    { kind: 'chair' as const, approach: new THREE.Vector3(HOME_POSITION.x - 2.5, 0, HOME_POSITION.z - 1.3), use: new THREE.Vector3(HOME_POSITION.x - 3.45, 0, HOME_POSITION.z - 1.3), yaw: -Math.PI / 2 },
+    { kind: 'bed' as const, approach: new THREE.Vector3(HOME_POSITION.x + 2.15, 0, HOME_POSITION.z - 3.55), use: new THREE.Vector3(HOME_POSITION.x + 4.8, 0, HOME_POSITION.z - 3.25), yaw: 0 },
+  ]
+  return { shell, furniture, render, setWallColor, solids, interactions }
 }
 
 /** Stylized low-poly aircraft with a real fuselage, wings, tail and spinning propeller. */

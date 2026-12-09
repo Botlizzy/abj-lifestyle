@@ -30,6 +30,7 @@ root.innerHTML = `
   <section class="loader" id="loader"><div class="brand-mark">ABJ</div><h1>ABJ LIFESTYLE</h1><p>Loading Abuja…</p><div class="progress"><i></i></div></section>
   <header class="topbar"><div class="brand"><span class="brand-mark small">A</span><div><b>ABJ LIFESTYLE</b><small>ABUJA · NIGERIA</small></div></div><div class="wallet"><span>ABJ TOKENS</span><strong id="balance">—</strong><small id="economy-state">UNAVAILABLE · SIGN IN</small></div><button class="icon-btn phone-button" id="phone-button" aria-label="Open phone">▣ PHONE</button><button class="icon-btn" id="send-button" hidden>SEND</button><button class="icon-btn" id="map-button" aria-label="Show district">MAP</button></header>
   <aside class="district-card"><small>YOU ARE IN</small><strong id="district">WUSE</strong><span id="location">City Centre</span><small id="waypoint-status" hidden></small></aside>
+  <div class="wallet-notifications" id="wallet-notifications" aria-live="polite" aria-atomic="false"></div>
   <div class="controls-hint"><kbd>W A S D</kbd> / arrows move <kbd>E</kbd> interact · drag the left stick; swipe right side to orbit camera</div>
   <div class="touch-pad" id="touch-controls" hidden aria-label="Analog movement controls"><label class="speed-control" for="movement-speed"><span>SPEED <b id="speed-value">55%</b></span><input id="movement-speed" type="range" min="25" max="100" value="55" step="5" aria-label="Movement speed"></label><div class="joystick-base" id="joystick-base" role="application" aria-label="Move with analog joystick"><div class="joystick-knob" id="joystick-knob"></div></div></div>
   <button class="interact" id="interact" hidden>INTERACT</button>
@@ -75,17 +76,64 @@ function box(x: number, y: number, z: number, w: number, h: number, d: number, m
   return object
 }
 
-// The Abuja-inspired street grid is stylized; it is not a surveyed road network.
+// Abuja-inspired streets use shoulder strips, painted lanes and marked pedestrian crossings.
+function roadSurface(horizontal: boolean, center: number, width: number, material: THREE.Material) {
+  const sidewalkWidth = 1.0
+  for (const side of [-1, 1]) {
+    const sidewalk = new THREE.Mesh(new THREE.PlaneGeometry(horizontal ? 600 : sidewalkWidth, horizontal ? sidewalkWidth : 600), mat('#b7b3a5', 0.95))
+    sidewalk.rotation.x = -Math.PI / 2
+    sidewalk.position.set(horizontal ? 0 : center + side * (width / 2 + sidewalkWidth / 2), 0.018, horizontal ? center + side * (width / 2 + sidewalkWidth / 2) : 0)
+    sidewalk.receiveShadow = true
+    scene.add(sidewalk)
+  }
+  const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(horizontal ? 600 : width, horizontal ? width : 600), material)
+  asphalt.rotation.x = -Math.PI / 2
+  asphalt.position.set(horizontal ? 0 : center, 0.025, horizontal ? center : 0)
+  asphalt.receiveShadow = true
+  scene.add(asphalt)
+
+  const positions: number[] = []
+  const colors: number[] = []
+  const white = new THREE.Color('#eee9d9')
+  const amber = new THREE.Color('#e4b63f')
+  function stripe(start: number, end: number, offset: number, crossWidth: number, color: THREE.Color) {
+    const a = offset - crossWidth / 2
+    const b = offset + crossWidth / 2
+    const vertices = horizontal
+      ? [[start, 0.043, center + a], [end, 0.043, center + a], [end, 0.043, center + b], [start, 0.043, center + b]]
+      : [[center + a, 0.043, start], [center + b, 0.043, start], [center + b, 0.043, end], [center + a, 0.043, end]]
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      const vertex = vertices[index]!
+      positions.push(vertex[0]!, vertex[1]!, vertex[2]!)
+      colors.push(color.r, color.g, color.b)
+    }
+  }
+  // Solid white edge lines, a double-amber centre line, and broken white lane guides.
+  for (const side of [-1, 1]) stripe(-300, 300, side * (width / 2 - 0.36), 0.13, white)
+  for (const side of [-1, 1]) stripe(-300, 300, side * 0.11, 0.09, amber)
+  for (const side of [-1, 1]) {
+    const laneOffset = side * Math.min(1.35, width * 0.23)
+    for (let start = -300; start < 300; start += 9) stripe(start, Math.min(start + 4.2, 300), laneOffset, 0.12, white)
+  }
+  // Zebra bars at the street-grid intersections, spaced so they remain readable at a distance.
+  for (let crossing = -4; crossing <= 4; crossing += 1) {
+    for (let bar = -2; bar <= 2; bar += 1) {
+      const start = crossing * 24 + bar * 0.82 - 0.18
+      stripe(start, start + 0.36, 0, width - 0.9, white)
+    }
+  }
+  const paintGeometry = new THREE.BufferGeometry()
+  paintGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  paintGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  const paint = new THREE.Mesh(paintGeometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }))
+  paint.frustumCulled = true
+  scene.add(paint)
+}
 for (let i = -4; i <= 4; i += 1) {
   const p = i * 24
-  const horizontal = new THREE.Mesh(new THREE.PlaneGeometry(600, i % 2 === 0 ? 10 : 7), roadMat)
-  horizontal.rotation.x = -Math.PI / 2
-  horizontal.position.set(0, 0.025, p)
-  scene.add(horizontal)
-  const vertical = new THREE.Mesh(new THREE.PlaneGeometry(i % 2 === 0 ? 10 : 7, 600), roadMat)
-  vertical.rotation.x = -Math.PI / 2
-  vertical.position.set(p, 0.026, 0)
-  scene.add(vertical)
+  const roadWidth = i % 2 === 0 ? 10 : 7
+  roadSurface(true, p, roadWidth, roadMat)
+  roadSurface(false, p, roadWidth, roadMat)
   for (let j = -4; j <= 4; j += 1) {
     if ((i + j) % 3 === 0) {
       const x = p + (i % 2 ? 12 : -12)
@@ -375,6 +423,9 @@ let cameraPitch = 0
 let cameraPointer: number | null = null
 let cameraLastPointer = { x: 0, y: 0 }
 let nearby: Place | null = null
+type HomeInteraction = typeof home.interactions[number]
+let nearbyHomeInteraction: HomeInteraction | null = null
+let resting: 'chair' | 'bed' | null = null
 let mapWaypoint: Place | null = null
 const waypointLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#f3b341', transparent: true, opacity: 0.86 }))
 waypointLine.visible = false
@@ -402,6 +453,8 @@ let playerLeaderboardRank: number | null = null
 let authMode: 'signin' | 'signup' = 'signin'
 let recoveryInProgress = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery'
 let realtimeChannel: any = null
+let walletNotificationChannel: any = null
+const seenWalletNotificationIds = new Set<string>()
 type ChatRow = { id: number | string; user_id: string; recipient_id?: string | null; username: string; body: string; created_at: string }
 type ChatTarget = { id: string; username: string }
 let activeChatTarget: ChatTarget | null = null
@@ -509,6 +562,8 @@ async function refreshPlayerCrown() {
 }
 function startGame(profile: PlayerProfile) {
   Object.assign(needs, { hunger: 82, energy: 88, fun: 74, social: 65, hygiene: 91, bladder: 54 })
+  resting = null
+  yaw = 0
   origin = profile.origin
   active = true
   document.querySelector<HTMLElement>('#touch-controls')!.hidden = false
@@ -523,6 +578,7 @@ function startGame(profile: PlayerProfile) {
   document.querySelector('#loader')!.classList.add('done')
   setEconomyState('CONNECTED · SIGNED IN')
   subscribeLeaderboard()
+  subscribeWalletNotifications()
   void refreshPlayerCrown()
   void refreshLifestyleInventory().catch(error => console.warn('Lifestyle inventory is unavailable:', error))
 }
@@ -563,6 +619,45 @@ function unsubscribeLeaderboard() {
     void supabase.removeChannel(realtimeChannel)
     realtimeChannel = null
   }
+}
+function showIncomingTransferNotification(senderUsername: string, amount: number) {
+  const container = document.querySelector<HTMLElement>('#wallet-notifications')
+  if (!container) return
+  const toast = document.createElement('div')
+  toast.className = 'wallet-notification'
+  toast.setAttribute('role', 'status')
+  const mark = setText(toast, 'span', 'wallet-notification-mark', 'ABJ')
+  mark.setAttribute('aria-hidden', 'true')
+  setText(toast, 'span', 'wallet-notification-copy', `You have received ${amount.toLocaleString()} ABJ tokens from ${senderUsername}.`)
+  container.append(toast)
+  window.setTimeout(() => {
+    toast.classList.add('is-leaving')
+    window.setTimeout(() => toast.remove(), 350)
+  }, 6500)
+  while (container.childElementCount > 4) container.firstElementChild?.remove()
+}
+function subscribeWalletNotifications() {
+  if (!supabase || !currentUser || walletNotificationChannel) return
+  const recipientId = currentUser.id
+  const channel = supabase.channel(`abj-wallet-notifications-${recipientId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'abj_transfer_notifications', filter: `recipient_id=eq.${recipientId}` }, payload => {
+      const notification = payload.new as { id?: number | string; recipient_id?: string; sender_username?: string; amount?: number | string }
+      if (notification.recipient_id !== currentUser?.id || typeof notification.sender_username !== 'string') return
+      const id = String(notification.id ?? '')
+      const amount = Number(notification.amount)
+      if (!id || seenWalletNotificationIds.has(id) || !Number.isSafeInteger(amount) || amount <= 0) return
+      seenWalletNotificationIds.add(id)
+      if (seenWalletNotificationIds.size > 100) seenWalletNotificationIds.delete(seenWalletNotificationIds.values().next().value!)
+      showIncomingTransferNotification(notification.sender_username, amount)
+    })
+  walletNotificationChannel = channel
+  channel.subscribe((status: string) => {
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('Incoming ABJ notifications are unavailable; check the transfer-notification migration and Realtime settings.')
+  })
+}
+function unsubscribeWalletNotifications() {
+  if (supabase && walletNotificationChannel) void supabase.removeChannel(walletNotificationChannel)
+  walletNotificationChannel = null
 }
 async function runRpc(name: string, args: Record<string, unknown> = {}) {
   if (!supabase || !currentUser) throw new Error('Sign in with a configured Supabase account before using this feature.')
@@ -1068,7 +1163,7 @@ function showPurchase(itemCode: string, title: string, description: string) {
 }
 function showHome() {
   const decorCount = HOME_DECOR_ITEMS.reduce((sum, item) => sum + (inventory[item.code] ?? 0), 0)
-  openPanel('Your Maitama Home', 'HOME & PROPERTY', 'Your starter home is yours. Furnish it with ABJ Tokens and visit any time.')
+  openPanel('Your Maitama Home', 'HOME & PROPERTY', 'Walk up to the dining chair or bed and press E (or tap the interact button) to sit or lie down. Press E again to stand; resting in bed restores energy.')
   const actions = document.createElement('div')
   actions.className = 'phone-apps'
   actions.innerHTML = '<button data-home-action="visit"><b>GO TO MY HOME</b><small>Kitchen, bathroom and apartment</small></button><button data-home-action="decorate"><b>FURNITURE SHOP</b><small>Buy décor, then choose where it goes</small></button><button data-home-action="groceries"><b>WUSE GROCERY MARKET</b><small>Shop ingredients and cook at home</small></button><button data-home-action="cook"><b>PREPARE FOOD</b><small>Cook a meal using pantry groceries</small></button><button data-home-action="toilet"><b>USE THE TOILET</b><small>Restore bladder and improve hygiene at home</small></button><button data-home-action="colors"><b>PAINT & COLORS</b><small>Choose a wall finish for your home</small></button>'
@@ -1261,6 +1356,7 @@ function beginFlight(destinationCode: string) {
   const destination = FLIGHT_DESTINATIONS.find(item => item.code === destinationCode)
   const target = toAbuja ? ABUJA_AIRPORT_POSITION.clone() : destination ? new THREE.Vector3(destination.x, 0, destination.z) : null
   if (!target) throw new Error('That destination is not available.')
+  resting = null
   flightState = { from: position.clone(), to: target, elapsed: 0, landingCity: toAbuja ? 'abuja' : destinationCode }
   driving = false
   car.visible = false
@@ -1270,6 +1366,7 @@ function beginFlight(destinationCode: string) {
   panel.setAttribute('hidden', '')
 }
 function visitHome() {
+  resting = null
   driving = false
   car.visible = false
   avatar.visible = true
@@ -1281,6 +1378,23 @@ function visitHome() {
 }
 function interact() {
   if (!active || flightState) return
+  if (resting) {
+    resting = null
+    avatar.rotation.set(0, yaw, 0)
+    avatar.position.copy(position)
+    return
+  }
+  if (nearbyHomeInteraction && !driving) {
+    resting = nearbyHomeInteraction.kind
+    driving = false
+    car.visible = false
+    avatar.visible = true
+    position.copy(nearbyHomeInteraction.use)
+    yaw = nearbyHomeInteraction.yaw
+    avatar.position.copy(position)
+    panel.setAttribute('hidden', '')
+    return
+  }
   if (nearby) {
     if (nearby.kind === 'job') showJobs()
     else if (nearby.kind === 'clinic') showPurchase('rest_recover', 'Rest & recover', 'Health service · 50 ABJ')
@@ -1715,10 +1829,13 @@ panelBody.addEventListener('submit', async event => {
 async function signOut(message = 'You have signed out.') {
   stopLiveChat()
   unsubscribeLeaderboard()
+  unsubscribeWalletNotifications()
   if (supabase) { try { await supabase.auth.signOut() } catch (error) { console.warn('Remote sign-out failed:', error) } }
   playerProfile = null
   currentUser = null
   active = false
+  resting = null
+  avatar.rotation.set(0, 0, 0)
   document.querySelector<HTMLElement>('#touch-controls')!.hidden = true
   tokens = 0
   inventory = {}
@@ -1863,28 +1980,32 @@ function resize() {
 addEventListener('resize', resize)
 function updateDistrictAndMarker() {
   nearby = null
+  nearbyHomeInteraction = null
   for (const place of places) {
     if (Math.hypot(position.x - place.x, position.z - place.z) < 5) { nearby = place; break }
+  }
+  if (!driving && !resting && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 13) {
+    nearbyHomeInteraction = home.interactions.find(item => Math.hypot(position.x - item.approach.x, position.z - item.approach.z) < 2.2) || null
   }
   if (currentCity === 'abuja') {
     const district = districts.find(item => Math.hypot(position.x - item.x, position.z - item.z) < item.r) || districts[0]!
     districtEl.textContent = district.name
-    locationEl.textContent = nearby?.name || 'Abuja, Nigeria'
+    locationEl.textContent = nearbyHomeInteraction ? `Your Home · ${nearbyHomeInteraction.kind}` : nearby?.name || 'Abuja, Nigeria'
   } else {
     const destination = FLIGHT_DESTINATIONS.find(item => item.code === currentCity)
     districtEl.textContent = destination?.name.toUpperCase() || currentCity.toUpperCase()
     locationEl.textContent = nearby?.name || destination?.district || 'City Airport'
   }
   interactButton.hidden = !active
-  interactButton.textContent = nearby ? `E · ${nearby.name.toUpperCase()}` : driving ? 'E · EXIT CAR' : 'E · ENTER CAR'
+  interactButton.textContent = resting ? 'E · STAND UP' : nearbyHomeInteraction ? `E · ${nearbyHomeInteraction.kind === 'chair' ? 'SIT ON CHAIR' : 'LIE ON BED'}` : nearby ? `E · ${nearby.name.toUpperCase()}` : driving ? 'E · EXIT CAR' : 'E · ENTER CAR'
 }
 function frame() {
   requestAnimationFrame(frame)
   const dt = Math.min(clock.getDelta(), 0.05)
   if (active) {
     const keyboardInput = keyboardMovementInput(keys)
-    const forwardInput = joystickPointer !== null ? touchMove.y : keyboardInput.forward
-    const sideInput = joystickPointer !== null ? touchMove.x : keyboardInput.side
+    const forwardInput = resting ? 0 : joystickPointer !== null ? touchMove.y : keyboardInput.forward
+    const sideInput = resting ? 0 : joystickPointer !== null ? touchMove.x : keyboardInput.side
     const moveAmount = Math.min(1, Math.hypot(forwardInput, sideInput))
     if (flightState) {
       flightState.elapsed += dt
@@ -1911,6 +2032,7 @@ function frame() {
       needs.hygiene = Math.max(0, needs.hygiene - dt * (moveAmount > 0.1 ? 0.003 : 0.001))
       needs.bladder = Math.max(0, needs.bladder - dt * 0.0016)
       needs.energy = Math.max(0, Math.min(100, needs.energy - dt * (moveAmount > 0.1 ? 0.005 : 0.001)))
+      if (resting === 'bed') needs.energy = Math.min(100, needs.energy + dt * 1.25)
       const speed = (driving ? 9 : 3.6) * moveSpeedScale
       const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
       if (driving) {
@@ -1929,9 +2051,21 @@ function frame() {
       if (driving) {
         car.position.copy(position)
         car.rotation.y = yaw
+      } else if (resting === 'chair') {
+        avatar.position.copy(position)
+        avatar.position.y = -0.3
+        avatar.rotation.set(0, yaw, 0)
+        legs[0]!.rotation.x = -0.9; legs[1]!.rotation.x = -0.9
+        arms[0]!.rotation.x = -0.2; arms[1]!.rotation.x = -0.2
+      } else if (resting === 'bed') {
+        avatar.position.copy(position)
+        avatar.position.y = 1.02
+        avatar.rotation.set(-Math.PI / 2, yaw, 0)
+        legs[0]!.rotation.x = 0; legs[1]!.rotation.x = 0
+        arms[0]!.rotation.x = 0; arms[1]!.rotation.x = 0
       } else {
         avatar.position.copy(position)
-        avatar.rotation.y = yaw
+        avatar.rotation.set(0, yaw, 0)
         const stride = moveAmount > 0.04 ? Math.sin(clock.elapsedTime * (5 + moveAmount * 7)) * 0.45 * moveAmount : Math.sin(clock.elapsedTime * 2) * 0.025
         legs[0]!.rotation.x = stride
         legs[1]!.rotation.x = -stride
@@ -1942,7 +2076,7 @@ function frame() {
       if (mapWaypoint) waypointLine.geometry.setFromPoints([new THREE.Vector3(position.x, 0.3, position.z), new THREE.Vector3(mapWaypoint.x, 0.3, mapWaypoint.z)])
       updateDistrictAndMarker()
     }
-    const focus = flightState ? airplane.group.position : position
+    const focus = flightState ? airplane.group.position : resting === 'bed' ? position.clone().setY(1) : resting === 'chair' ? position.clone().setY(0.4) : position
     const insideHome = !flightState && currentCity === 'abuja' && Math.hypot(position.x - HOME_POSITION.x, position.z - HOME_POSITION.z) < 9
     const cameraHeight = THREE.MathUtils.clamp((insideHome ? 9.5 : 6) + cameraPitch, 3, 13)
     const desired = focus.clone().add(new THREE.Vector3(Math.sin(cameraYaw) * -8, cameraHeight, Math.cos(cameraYaw) * -8))
