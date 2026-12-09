@@ -1,6 +1,6 @@
 # ABJ Lifestyle — Abuja Life Sim
 
-A browser-based Three.js city-life game set in an original, stylized Abuja. Players start inside an open-roof home, then explore Wuse, Maitama, the CBD and Airport Road on foot, by car or by fictional flights. The phone includes a player-needs panel, home shop, map pins, wallet, jobs, travel, events, live player chat and leaderboard. Furniture, house paint, outfits and flight fares use ABJ Tokens only; there are no real-money purchases or cash-out.
+A browser-based Three.js city-life game set in an original, stylized Abuja. Players start inside an open-roof home, then explore Wuse, Maitama, the CBD and Airport Road on foot, by car or by fictional flights. The phone includes a player-needs panel, home shop with choose-a-place furniture placement, a PS3/GTA V entertainment setup, a grocery market and kitchen cooking loop, bathroom needs interactions, two editable local character profiles, map pins, wallet, jobs, travel, events, live player chat and leaderboard. Furniture, house paint, outfits and flight fares use ABJ Tokens only; there are no real-money purchases or cash-out.
 
 ## Run locally
 
@@ -35,6 +35,8 @@ Supabase's built-in email sender is limited to 2 messages per hour on every plan
 ## Deploy to Vercel
 
 The public GitHub repository is linked to the Vercel project `abj-lifestyle`, production URL `https://abj-lifestyle.vercel.app`. `vercel.json` builds the static Vite app with `pnpm manus:build-source` and serves `dist`, including the `/elite` route. Optional Google Maps Embed API keys must be restricted to the required API and the owner's HTTP referrers. Do not deploy unless explicitly requested.
+
+11. The new home/grocery feature migration [`supabase/migrations/20261209230000_abj_home_groceries.sql`](supabase/migrations/20261209230000_abj_home_groceries.sql) adds secure grocery/PS3 purchases and ingredient consumption. It is included in the repository but has **not** been applied to the live database; apply it before using those new purchase/cooking actions in the deployed game.
 
 ## Wallet and access model
 

@@ -8,6 +8,7 @@ import {
   FLIGHT_DESTINATIONS,
   FLIGHT_PRICES,
   HOME_DECOR_ITEMS,
+  GROCERY_ITEMS,
   HOME_COLOR_ITEMS,
   flightItemCode,
   type FlightClass,
@@ -359,6 +360,8 @@ waypointLine.visible = false
 scene.add(waypointLine)
 let currentCity = 'abuja'
 let inventory: Record<string, number> = {}
+let homePlacements: Record<string, Array<{x:number;z:number}>> = (() => { try { return JSON.parse(localStorage.getItem('abj-home-placements') || '{}') } catch { return {} } })()
+let localPlayers: Array<{name:string;style:string}> = (() => { try { const v=JSON.parse(localStorage.getItem('abj-local-players')||'null'); return Array.isArray(v)&&v.length===2?v:[{name:'Player 1',style:'Explorer'},{name:'Player 2',style:'Builder'}] } catch { return [{name:'Player 1',style:'Explorer'},{name:'Player 2',style:'Builder'}] } })()
 let equippedOutfit = 'starter'
 let homeColor = 'sand'
 const needs = { hunger: 82, energy: 88, fun: 74, social: 65, hygiene: 91, bladder: 54 }
@@ -572,7 +575,7 @@ async function refreshLifestyleInventory() {
   applyOutfit(equippedOutfit)
   const color = HOME_COLOR_ITEMS.find(item => item.code === `home_color_${homeColor}`)?.color || HOME_COLOR_ITEMS[0]!.color
   home.setWallColor(color)
-  home.render(inventory, HOME_DECOR_ITEMS)
+  home.render(inventory, HOME_DECOR_ITEMS, homePlacements)
 }
 function showWallet() {
   openPanel('ABJ Wallet', 'PLAYER-TO-PLAYER TRANSFERS', 'Send ABJ Tokens to another player by username. Self-transfers are blocked; the authenticated database verifies each transfer.')
@@ -917,11 +920,15 @@ function showStats(tab: 'profile' | 'needs' | 'goals' | 'skills' = 'needs') {
   } else if (tab === 'profile') {
     const details = document.createElement('div')
     details.className = 'profile-details'
-    for (const [label, value] of [['USERNAME', playerProfile?.username || 'Guest'], ['ORIGIN', playerProfile?.origin || 'Abuja'], ['ABJ TOKENS', `${tokens.toLocaleString()} ABJ`], ['HOME STYLE', HOME_COLOR_ITEMS.find(item => item.code === `home_color_${homeColor}`)?.title || 'Sandstone']]) {
+    for (const [label, value] of [['ACCOUNT', playerProfile?.username || 'Guest'], ['ORIGIN', playerProfile?.origin || 'Abuja'], ['ABJ TOKENS', `${tokens.toLocaleString()} ABJ`], ['HOME STYLE', HOME_COLOR_ITEMS.find(item => item.code === `home_color_${homeColor}`)?.title || 'Sandstone']]) {
       setText(details, 'span', 'profile-label', label)
       setText(details, 'strong', 'profile-value', value)
     }
     panelBody.append(details)
+    const edit = document.createElement('div'); edit.className='local-profile-edit'; setText(edit,'h3','','TWO LOCAL PLAYER PROFILES')
+    localPlayers.forEach((profile,i)=>{const form=document.createElement('div');form.className='job-row';form.innerHTML=`<label>PLAYER ${i+1} NAME<input data-local-profile-name="${i}" maxlength="16" value=""></label><label>STYLE<input data-local-profile-style="${i}" maxlength="20" value=""></label>`; panelBody.append(form); form.querySelector<HTMLInputElement>(`[data-local-profile-name="${i}"]`)!.value=profile.name; form.querySelector<HTMLInputElement>(`[data-local-profile-style="${i}"]`)!.value=profile.style })
+    setText(edit,'small','notice','Both local players can customize a display name and style on this device. Account login and online identity remain separate.')
+    panelBody.append(edit)
   } else if (tab === 'goals') {
     for (const [goal, state] of [['Visit a city park', 'Explore Jabi Lake Park'], ['Make your home yours', 'Choose a wall color or add furniture'], ['See the city by air', 'Book a game flight at the airport']]) {
       const row = document.createElement('div'); row.className = 'job-row'; setText(row, 'b', '', goal); setText(row, 'span', '', state); panelBody.append(row)
@@ -952,11 +959,11 @@ function showHome() {
   openPanel('Your Maitama Home', 'HOME & PROPERTY', 'Your starter home is yours. Furnish it with ABJ Tokens and visit any time.')
   const actions = document.createElement('div')
   actions.className = 'phone-apps'
-  actions.innerHTML = '<button data-home-action="visit"><b>GO TO MY HOME</b><small>Return to your open-plan apartment</small></button><button data-home-action="decorate"><b>FURNITURE SHOP</b><small>Buy décor with ABJ Tokens</small></button><button data-home-action="colors"><b>PAINT & COLORS</b><small>Choose a wall finish for your home</small></button>'
+  actions.innerHTML = '<button data-home-action="visit"><b>GO TO MY HOME</b><small>Kitchen, bathroom and apartment</small></button><button data-home-action="decorate"><b>FURNITURE SHOP</b><small>Buy décor, then choose where it goes</small></button><button data-home-action="groceries"><b>WUSE GROCERY MARKET</b><small>Shop ingredients and cook at home</small></button><button data-home-action="cook"><b>PREPARE FOOD</b><small>Cook a meal using pantry groceries</small></button><button data-home-action="toilet"><b>USE THE TOILET</b><small>Restore bladder and improve hygiene at home</small></button><button data-home-action="colors"><b>PAINT & COLORS</b><small>Choose a wall finish for your home</small></button>'
   panelBody.append(actions)
   setText(panelBody, 'p', 'notice', `Furniture owned: ${decorCount}. House finishes and décor are saved to your account.`)
 }
-function showCatalogShop(title: string, kicker: string, copy: string, items: readonly LifestyleItem[], category: 'decoration' | 'clothing' | 'home_color') {
+function showCatalogShop(title: string, kicker: string, copy: string, items: readonly LifestyleItem[], category: 'decoration' | 'clothing' | 'home_color' | 'grocery') {
   openPanel(title, kicker, copy)
   for (const item of items) {
     const row = document.createElement('div')
@@ -995,6 +1002,15 @@ async function showWardrobe() {
 function showHomeColorShop() {
   showCatalogShop('Paint & color', 'HOME STYLE SHOP', 'Choose a house finish. Sandstone is included; other colors cost ABJ Tokens.', HOME_COLOR_ITEMS, 'home_color')
 }
+function showGroceryShop() {
+  showCatalogShop('Wuse Grocery Market','GROCERIES & PANTRY','Buy ingredients with ABJ Tokens. Purchases use the secure game store.',GROCERY_ITEMS,'grocery')
+}
+function showCooking() {
+  openPanel('Home Kitchen','COOK A MEAL','Prepare a simple Abuja-style jollof rice meal using your pantry.');
+  const row=document.createElement('div');row.className='job-row';setText(row,'b','','Jollof rice');setText(row,'span','',`Needs rice, tomatoes, peppers & onions · Pantry: ${['rice','tomato','pepper'].map(k=>`${k} ${inventory[`grocery_${k}`]||0}`).join(' · ')}`);const b=document.createElement('button');b.type='button';b.dataset.cookMeal='jollof';b.textContent='COOK MEAL';row.append(b);panelBody.append(row)
+}
+function useHomeBathroom() { openPanel('Home Bathroom','AT HOME','Use your apartment bathroom.'); if(currentCity!=='abuja'||Math.hypot(position.x-HOME_POSITION.x,position.z-HOME_POSITION.z)>14){setText(panelBody,'p','notice','Head home first to use the bathroom.');return} needs.bladder=100; needs.hygiene=Math.min(100,needs.hygiene+24); setText(panelBody,'p','notice','Bathroom break complete · bladder restored and hygiene improved.'); const b=document.createElement('button');b.type='button';b.dataset.statTab='needs';b.textContent='VIEW PLAYER NEEDS';panelBody.append(b) }
+function showPlacementPicker(code:string) { openPanel('Place your new item','HOME FURNITURE','Choose where to put it in your apartment.'); const spots=[['Living room',0,2],['Kitchen',-4.5,-2.5],['Bedroom',4,-2],['Bathroom',5.3,3.4]] as const; for (const [label,x,z] of spots) { const b=document.createElement('button');b.type='button';b.className='place-choice';b.dataset.placeItem=code;b.dataset.placeX=String(x);b.dataset.placeZ=String(z);b.textContent=`PLACE IN ${label.toUpperCase()}`;panelBody.append(b) } }
 function showDecorationShop() {
   if (!playerProfile) { openPanel('Furniture & Hardware', 'WUSE HOME STORE', 'Sign in to purchase home décor.'); setText(panelBody, 'p', 'notice', 'Sign in to buy decorations with saved ABJ Tokens.'); return }
   showCatalogShop('Furniture & Hardware', 'WUSE HOME STORE', 'Pick décor for your starter home. Items appear in your apartment after purchase.', HOME_DECOR_ITEMS, 'decoration')
@@ -1113,9 +1129,9 @@ async function purchaseItem(code: string, button: HTMLButtonElement): Promise<vo
   const id = button.dataset.requestId || requestId()
   button.dataset.requestId = id
   try {
-    await runRpc('spend_abj_tokens', { p_item_code: code, p_request_id: id })
+    await runRpc(code.startsWith('grocery_') ? 'purchase_abj_grocery' : code === 'home_ps3_gta_v' ? 'purchase_abj_ps3' : 'spend_abj_tokens', { p_item_code: code, p_request_id: id })
     await syncAfterTransaction()
-    if (code.startsWith('home_') || code.startsWith('outfit_')) await refreshLifestyleInventory()
+    if (code.startsWith('home_') || code.startsWith('outfit_') || code.startsWith('grocery_')) await refreshLifestyleInventory()
     if (code.startsWith('home_color_')) {
       const colorCode = code.slice('home_color_'.length)
       await runRpc('set_abj_home_color', { p_color: colorCode })
@@ -1358,8 +1374,10 @@ document.querySelector('#footer-map')!.addEventListener('click', () => showLeade
 document.querySelector('#footer-home')!.addEventListener('click', showHome)
 
 panelBody.addEventListener('click', async event => {
-  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-phone-app],[data-stat-tab],[data-map-place],[data-home-action],[data-job-code],[data-item-code],[data-outfit-code],[data-set-home-color],[data-flight-city],#leaderboard-refresh,#phone-signout,#rest-at-home')
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-phone-app],[data-stat-tab],[data-map-place],[data-home-action],[data-job-code],[data-item-code],[data-outfit-code],[data-set-home-color],[data-flight-city],[data-place-item],[data-cook-meal],#leaderboard-refresh,#phone-signout,#rest-at-home')
   if (!target) return
+  if (target.dataset.placeItem) { const code=target.dataset.placeItem; const i=(inventory[code]||1)-1; const spots=homePlacements[code]||[]; spots[i]={x:Number(target.dataset.placeX),z:Number(target.dataset.placeZ)}; homePlacements[code]=spots; try{localStorage.setItem('abj-home-placements',JSON.stringify(homePlacements))}catch{}; home.render(inventory,HOME_DECOR_ITEMS,homePlacements); showHome(); return }
+  if (target.dataset.cookMeal) { const ingredients=['grocery_rice','grocery_tomato','grocery_pepper']; if(ingredients.some(k=>(inventory[k]||0)<1)){target.textContent='MISSING INGREDIENTS';return} try{ await runRpc('cook_abj_meal',{p_recipe:'jollof'}); for(const k of ingredients) inventory[k]-=1; needs.hunger=Math.min(100,needs.hunger+38); needs.fun=Math.min(100,needs.fun+8); showCooking() }catch(error){target.textContent=`ERROR · ${(error as Error).message}`} return }
   if (target.id === 'leaderboard-refresh') { void loadLeaderboard(); return }
   if (target.id === 'rest-at-home') { needs.energy = Math.min(100, needs.energy + 55); needs.fun = Math.min(100, needs.fun + 8); showStats('needs'); return }
   if (target.id === 'phone-signout') { await signOut(); return }
@@ -1404,7 +1422,7 @@ panelBody.addEventListener('click', async event => {
     return
   }
   const homeAction = target.dataset.homeAction
-  if (homeAction) { if (homeAction === 'visit') visitHome(); else if (homeAction === 'colors') showHomeColorShop(); else showDecorationShop(); return }
+  if (homeAction) { if (homeAction === 'visit') visitHome(); else if (homeAction === 'colors') showHomeColorShop(); else if(homeAction==='groceries') showGroceryShop(); else if(homeAction==='cook') showCooking(); else if(homeAction==='toilet') useHomeBathroom(); else showDecorationShop(); return }
   if (target.dataset.outfitCode) {
     target.disabled = true
     try {
@@ -1445,7 +1463,8 @@ panelBody.addEventListener('click', async event => {
       if (code === 'rest_recover') needs.energy = Math.min(100, needs.energy + 35)
       if (code === 'soft_drink') { needs.hunger = Math.min(100, needs.hunger + 12); needs.fun = Math.min(100, needs.fun + 10) }
       if (code.startsWith('home_color_')) showHomeColorShop()
-      else if (code.startsWith('home_')) { home.render(inventory, HOME_DECOR_ITEMS); showDecorationShop() }
+      else if (code.startsWith('home_')) { home.render(inventory, HOME_DECOR_ITEMS, homePlacements); showPlacementPicker(code) }
+      else if (code.startsWith('grocery_')) showGroceryShop()
       else if (code.startsWith('outfit_')) void showWardrobe()
       showPurchaseMessage(`Purchase recorded. Current balance: ${tokens.toLocaleString()} ABJ.`)
     }
@@ -1465,6 +1484,7 @@ panelBody.addEventListener('click', async event => {
     }
   }
 })
+panelBody.addEventListener('input', event => { const el=event.target as HTMLInputElement; const name=el.dataset.localProfileName; const style=el.dataset.localProfileStyle; if(name!==undefined||style!==undefined){const i=Number(name??style); if(localPlayers[i]){if(name!==undefined)localPlayers[i]!.name=el.value.slice(0,16)||`Player ${i+1}`;if(style!==undefined)localPlayers[i]!.style=el.value.slice(0,20)||'Explorer';try{localStorage.setItem('abj-local-players',JSON.stringify(localPlayers))}catch{}}}})
 panelBody.addEventListener('submit', async event => {
   const form = event.target as HTMLFormElement
   if (form.id !== 'transfer-form') return
@@ -1507,7 +1527,7 @@ async function signOut(message = 'You have signed out.') {
   car.visible = false
   avatar.visible = true
   flightState = null
-  home.render(inventory, HOME_DECOR_ITEMS)
+  home.render(inventory, HOME_DECOR_ITEMS, homePlacements)
   panel.setAttribute('hidden', '')
   showWelcome(supabase ? message : 'Supabase is not configured.')
   document.querySelector('#loader')!.classList.add('done')

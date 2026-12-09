@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLOTHING_ITEMS, FLIGHT_DESTINATIONS, FLIGHT_PRICES, flightItemCode, flightPrice, HOME_COLOR_ITEMS, HOME_DECOR_ITEMS } from '../src/game/lifestyleCatalog'
+import { CLOTHING_ITEMS, GROCERY_ITEMS, FLIGHT_DESTINATIONS, FLIGHT_PRICES, flightItemCode, flightPrice, HOME_COLOR_ITEMS, HOME_DECOR_ITEMS } from '../src/game/lifestyleCatalog'
 
 describe('ABJ lifestyle catalog', () => {
   it('lists nonzero ABJ-token prices for starter-home decor and clothing', () => {
@@ -9,6 +9,12 @@ describe('ABJ lifestyle catalog', () => {
       expect(item.price).toBeGreaterThan(0)
       expect(item.code).toMatch(/^[a-z0-9_]+$/)
     }
+  })
+
+  it('offers groceries for home cooking and a PS3/GTA V home setup', () => {
+    expect(GROCERY_ITEMS.map(item => item.code)).toEqual(['grocery_rice','grocery_tomato','grocery_pepper','grocery_chicken'])
+    expect(GROCERY_ITEMS.every(item => item.price > 0 && item.category === 'grocery')).toBe(true)
+    expect(HOME_DECOR_ITEMS.some(item => item.code === 'home_ps3_gta_v')).toBe(true)
   })
 
   it('offers an included default finish and purchasable house-color options', () => {

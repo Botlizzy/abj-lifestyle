@@ -48,6 +48,11 @@ export function buildStarterHome(scene: THREE.Scene, mat: MaterialFactory) {
   for (const x of [-5.6, -4.4]) for (const z of [-1.7, -0.9]) addBox(x, 0.42, z, 0.14, 0.75, 0.14, trim)
   addBox(-0.1, 0.42, -0.55, 0.18, 1.9, 3.25, mat('#d7c6a7'), true)
   addBox(-0.08, 2.38, -0.55, 0.35, 0.08, 3.25, trim)
+  // Compact stove, sink and refrigerator make the kitchen visibly usable.
+  addBox(-5.9, 0.48, -3.6, 0.7, 0.12, 0.68, mat('#343b3a'))
+  for (const x of [-6.12, -5.68]) addBox(x, 0.61, -3.6, 0.13, 0.04, 0.13, mat('#b7a891'))
+  addBox(-6.5, 0.42, -4.75, 0.85, 1.85, 0.8, mat('#d8ddd8'))
+  addBox(-6.05, 1.1, -4.75, 0.04, 0.62, 0.03, trim)
 
   // A basic bed and side table make the starter property feel lived in before shopping.
   addBox(4.8, 0.42, -3.55, 3.2, 0.52, 4.1, mat('#6b8190'))
@@ -55,6 +60,14 @@ export function buildStarterHome(scene: THREE.Scene, mat: MaterialFactory) {
   addBox(6.35, 0.42, -3.5, 0.9, 0.78, 0.9, trim)
   addBox(5.0, 0.45, -5.48, 3.0, 0.08, 0.18, mat('#8b6947'))
   addBox(5.0, 0.53, -5.48, 2.55, 1.2, 0.08, mat('#6b8990'))
+
+  // Private bathroom nook: low divider, toilet bowl and cistern.
+  addBox(3.0, 0.42, 2.55, 0.18, 2.15, 4.9, mat('#d8c8ad'), true)
+  addBox(5.15, 0.42, 4.35, 4.1, 2.15, 0.18, mat('#d8c8ad'), true)
+  addBox(5.65, 0.45, 3.35, 0.95, 0.35, 1.05, mat('#f3f1e9'))
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 0.38, 16), mat('#f8f6ee'))
+  bowl.position.set(5.65, 0.72, 3.35); shell.add(bowl)
+  addBox(5.65, 0.8, 2.9, 0.68, 0.8, 0.22, mat('#f5f3ea'))
 
   const sign = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.6, 0.16), mat('#243c35'))
   sign.position.set(0, 3.15, 6)
@@ -65,22 +78,18 @@ export function buildStarterHome(scene: THREE.Scene, mat: MaterialFactory) {
   furniture.position.copy(HOME_POSITION)
   scene.add(furniture)
 
-  function render(counts: ItemCounts, catalog: readonly LifestyleItem[]): void {
+  function render(counts: ItemCounts, catalog: readonly LifestyleItem[], placements: Record<string, Array<{x:number; z:number}>> = {}): void {
     furniture.clear()
     const decor = catalog.filter(item => item.category === 'decoration')
-    const slots = [
-      new THREE.Vector3(-5.1, 0.4, -1.2),
-      new THREE.Vector3(-5.4, 0.4, 3.6),
-      new THREE.Vector3(-2.4, 0.4, -4.2),
-      new THREE.Vector3(-2.6, 0.4, 2.4),
-      new THREE.Vector3(1.5, 0.4, -3.8),
-    ]
+    const slots = [new THREE.Vector3(-5.1,0.4,-1.2),new THREE.Vector3(-5.4,0.4,3.6),new THREE.Vector3(-2.4,0.4,-4.2),new THREE.Vector3(-2.6,0.4,2.4),new THREE.Vector3(1.5,0.4,-3.8)]
     let slotIndex = 0
     for (const item of decor) {
       const count = Math.max(0, Math.min(6, counts[item.code] ?? 0))
       for (let i = 0; i < count && slotIndex < slots.length; i += 1) {
         const object = makeFurniture(item, mat)
-        object.position.copy(slots[slotIndex++]!)
+        const saved = placements[item.code]?.[i]
+        object.position.set(saved?.x ?? slots[slotIndex % slots.length]!.x, 0.4, saved?.z ?? slots[slotIndex % slots.length]!.z)
+        slotIndex += 1
         furniture.add(object)
       }
     }
@@ -166,6 +175,12 @@ function makeFurniture(item: LifestyleItem, mat: MaterialFactory): THREE.Group {
     add(0, 0.7, -0.48, 2.8, 0.95, 0.3, item.color)
     add(-1.28, 0.45, 0, 0.25, 0.72, 1.2, '#745f4d')
     add(1.28, 0.45, 0, 0.25, 0.72, 1.2, '#745f4d')
+  } else if (item.code === 'home_ps3_gta_v') {
+    add(0, 0.35, 0, 2.1, 1.25, 0.18, '#202729')
+    add(0, 0.47, 0.11, 1.78, 0.91, 0.04, '#467780')
+    add(0, 0.05, -0.1, 0.18, 0.34, 0.18, '#67645c')
+    add(0, 0.08, 0.58, 0.78, 0.14, 0.38, '#171a1b')
+    add(-0.34, 0.1, 0.64, 0.08, 0.12, 0.04, '#e2e6e1')
   } else {
     add(0, 0.35, 0, 2.1, 1.25, 0.18, '#202729')
     add(0, 0.47, 0.11, 1.78, 0.91, 0.04, '#467780')

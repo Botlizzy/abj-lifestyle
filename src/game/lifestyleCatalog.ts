@@ -1,4 +1,4 @@
-export type LifestyleItemCategory = 'decoration' | 'clothing' | 'home_color'
+export type LifestyleItemCategory = 'decoration' | 'clothing' | 'home_color' | 'grocery'
 
 export type LifestyleItem = {
   code: string
@@ -17,6 +17,14 @@ export const HOME_DECOR_ITEMS: readonly LifestyleItem[] = [
   { code: 'home_art', title: 'Abuja skyline art', category: 'decoration', price: 1200, description: 'A framed city view', color: '#c77d58' },
   { code: 'home_sofa', title: 'Maitama lounge sofa', category: 'decoration', price: 1800, description: 'A comfortable seat for guests', color: '#547a70' },
   { code: 'home_tv', title: 'Smart television', category: 'decoration', price: 3600, description: 'A screen for the living room', color: '#202729' },
+  { code: 'home_ps3_gta_v', title: 'PlayStation 3 · GTA V', category: 'decoration', price: 8500, description: 'PS3 console and GTA V for your home entertainment setup', color: '#202729' },
+]
+
+export const GROCERY_ITEMS: readonly LifestyleItem[] = [
+  { code: 'grocery_rice', title: 'Rice', category: 'grocery', price: 180, description: 'Pantry staple · used for jollof rice', color: '#efe2c1' },
+  { code: 'grocery_tomato', title: 'Tomatoes', category: 'grocery', price: 120, description: 'Fresh market tomatoes · cooking ingredient', color: '#dc6347' },
+  { code: 'grocery_pepper', title: 'Peppers & onions', category: 'grocery', price: 150, description: 'Fresh seasoning for home cooking', color: '#65904d' },
+  { code: 'grocery_chicken', title: 'Chicken', category: 'grocery', price: 450, description: 'Protein for a home-cooked meal', color: '#ddb681' },
 ]
 
 export const HOME_COLOR_ITEMS: readonly LifestyleItem[] = [
