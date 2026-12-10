@@ -1795,7 +1795,7 @@ speedControl.addEventListener('input', () => {
   moveSpeedScale = Number(speedControl.value) / 100
   document.querySelector<HTMLElement>('#speed-value')!.textContent = `${speedControl.value}%`
 })
-const joystickRadius = 28
+const joystickRadius = 22
 function updateJoystick(event: PointerEvent) {
   const rect = joystickBase.getBoundingClientRect()
   const dx = event.clientX - (rect.left + rect.width / 2)

@@ -80,3 +80,12 @@ body{background:#dceaff;color:var(--abj-navy)}
 .speed-control{position:static;inset:auto;width:100%;order:0}
 .joystick-base{position:relative;inset:auto;width:96px;height:96px;margin:0 auto;grid-row:2}
 .joystick-knob{width:38px;height:38px}
+/* Mobile HUD: hide the location card, keep speed at top-left, and shrink the stick. */
+.district-card{display:none!important}
+@media(max-width:760px),(pointer:coarse){
+  .touch-pad{width:80px;height:80px;grid-template-columns:80px;grid-template-rows:80px;gap:0;transform:none}
+  .speed-control{position:fixed;top:max(66px,calc(env(safe-area-inset-top) + 58px));left:max(12px,env(safe-area-inset-left));z-index:8;width:112px;order:initial}
+  .joystick-base{position:relative;inset:auto;width:80px;height:80px;margin:0 auto;grid-row:1}
+  .joystick-knob{width:32px;height:32px}
+}
+@media(max-width:420px),(orientation:landscape) and (max-height:500px){.touch-pad{transform:none}}
